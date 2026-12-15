@@ -24,11 +24,11 @@
         <form id="snippet-form" novalidate>
           <div class="field">
             <label for="snippet-title">Title <span class="hint">(optional)</span></label>
-            <input id="snippet-title" name="title" type="text" maxlength="200" autocomplete="off" />
+            <input id="snippet-title" name="title" type="text" maxlength="80" autocomplete="off" />
           </div>
           <div class="field">
             <label for="snippet-text">Text</label>
-            <textarea id="snippet-text" name="text" rows="5" maxlength="20000" required></textarea>
+            <textarea id="snippet-text" name="text" rows="5" maxlength="10000" required></textarea>
             <p class="counter" id="text-counter" aria-live="polite"></p>
           </div>
           <p class="form-error" id="form-error" role="alert" hidden></p>
