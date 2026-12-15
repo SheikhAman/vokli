@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "VOKLI",
+  "short_name": "VOKLI",
+  "version": "0.1.0",
+  "description": "Simple. Useful. Open Source. Save and copy reusable text, stored only on this device.",
+  "minimum_chrome_version": "114",
+  "permissions": ["storage", "contextMenus"],
+  "background": {
+    "service_worker": "background/service-worker.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "VOKLI",
+    "default_popup": "popup/index.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
