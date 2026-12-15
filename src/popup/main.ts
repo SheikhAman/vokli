@@ -1,0 +1,265 @@
+import { LIMITS, SNIPPET_KEY_PREFIX } from '../config/constants';
+import { SnippetService, type SnippetListing } from '../services/snippet-service';
+import { createChromeLocalStorage } from '../storage/key-value-storage';
+import { SnippetRepository } from '../storage/snippet-repository';
+import type { Snippet } from '../types/snippet';
+import { createElement, getElement } from '../utils/dom';
+import { describeError } from '../utils/errors';
+import { filterSnippets } from '../utils/search';
+import { hideMessage, renderMessage, renderSnippetItems } from './view';
+
+const COPIED_FEEDBACK_MS = 1500;
+
+const service = new SnippetService(new SnippetRepository(createChromeLocalStorage()));
+
+const elements = {
+  newButton: getElement('new-snippet', HTMLButtonElement),
+  editor: getElement('editor', HTMLElement),
+  editorHeading: getElement('editor-heading', HTMLHeadingElement),
+  form: getElement('snippet-form', HTMLFormElement),
+  titleInput: getElement('snippet-title', HTMLInputElement),
+  textInput: getElement('snippet-text', HTMLTextAreaElement),
+  textCounter: getElement('text-counter', HTMLParagraphElement),
+  formError: getElement('form-error', HTMLParagraphElement),
+  cancelButton: getElement('cancel-edit', HTMLButtonElement),
+  search: getElement('search', HTMLInputElement),
+  status: getElement('status', HTMLParagraphElement),
+  notice: getElement('notice', HTMLParagraphElement),
+  list: getElement('snippet-list', HTMLUListElement),
+  stateMessage: getElement('state-message', HTMLDivElement),
+};
+
+interface PopupState {
+  snippets: Snippet[];
+  unreadableCount: number;
+  query: string;
+  editingId: string | null;
+  pendingDeleteId: string | null;
+  loaded: boolean;
+  loadError: string | null;
+}
+
+const state: PopupState = {
+  snippets: [],
+  unreadableCount: 0,
+  query: '',
+  editingId: null,
+  pendingDeleteId: null,
+  loaded: false,
+  loadError: null,
+};
+
+let statusTimer: number | undefined;
+
+async function loadSnippets(): Promise<void> {
+  try {
+    const listing: SnippetListing = await service.list();
+    state.snippets = listing.snippets;
+    state.unreadableCount = listing.unreadableCount;
+    state.loadError = null;
+  } catch (error) {
+    state.loadError = describeError(
+      error,
+      'Could not read your snippets. Try again or reopen the popup.',
+    );
+  } finally {
+    state.loaded = true;
+    render();
+  }
+}
+
+function render(): void {
+  renderNotice();
+  renderList();
+}
+
+function renderNotice(): void {
+  if (state.unreadableCount > 0) {
+    elements.notice.textContent = `${state.unreadableCount} saved entr${
+      state.unreadableCount === 1 ? 'y is' : 'ies are'
+    } unreadable and hidden. Export and clear data from Options to fix this.`;
+    elements.notice.hidden = false;
+  } else {
+    elements.notice.textContent = '';
+    elements.notice.hidden = true;
+  }
+}
+
+function renderList(): void {
+  if (!state.loaded) {
+    elements.list.replaceChildren();
+    renderMessage(elements.stateMessage, 'Loading snippets…');
+    return;
+  }
+
+  if (state.loadError) {
+    const retry = createElement('button', {
+      className: 'button button-small',
+      text: 'Try again',
+      attributes: { type: 'button' },
+    });
+    retry.addEventListener('click', () => {
+      state.loaded = false;
+      render();
+      void loadSnippets();
+    });
+    elements.list.replaceChildren();
+    renderMessage(elements.stateMessage, state.loadError, retry);
+    return;
+  }
+
+  if (state.snippets.length === 0) {
+    elements.list.replaceChildren();
+    renderMessage(
+      elements.stateMessage,
+      'No snippets yet. Add one above, or select text on any page, right-click, and choose “Save selection to VOKLI”.',
+    );
+    return;
+  }
+
+  const visible = filterSnippets(state.snippets, state.query);
+  if (visible.length === 0) {
+    elements.list.replaceChildren();
+    renderMessage(elements.stateMessage, `No snippets match “${state.query.trim()}”.`);
+    return;
+  }
+
+  hideMessage(elements.stateMessage);
+  renderSnippetItems(elements.list, visible, state, {
+    copy: (snippet) => void copySnippet(snippet),
+    edit: (snippet) => openEditor(snippet),
+    requestDelete: (snippet) => {
+      state.pendingDeleteId = snippet.id;
+      render();
+    },
+    confirmDelete: (snippet) => void deleteSnippet(snippet),
+    cancelDelete: () => {
+      state.pendingDeleteId = null;
+      render();
+    },
+  });
+}
+
+function openEditor(snippet: Snippet | null): void {
+  state.editingId = snippet?.id ?? null;
+  elements.editorHeading.textContent = snippet ? 'Edit snippet' : 'New snippet';
+  elements.titleInput.value = snippet?.title ?? '';
+  elements.textInput.value = snippet?.text ?? '';
+  elements.formError.hidden = true;
+  elements.formError.textContent = '';
+  elements.editor.hidden = false;
+  updateCounter();
+  elements.textInput.focus();
+}
+
+function closeEditor(): void {
+  state.editingId = null;
+  elements.form.reset();
+  elements.formError.hidden = true;
+  elements.editor.hidden = true;
+}
+
+function updateCounter(): void {
+  const length = elements.textInput.value.length;
+  elements.textCounter.textContent = `${length.toLocaleString()} / ${LIMITS.textMaxLength.toLocaleString()}`;
+}
+
+async function submitEditor(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  const input = { title: elements.titleInput.value, text: elements.textInput.value };
+  elements.formError.hidden = true;
+  elements.cancelButton.disabled = true;
+  elements.form.setAttribute('aria-busy', 'true');
+  elements.editor.dataset['busy'] = 'true';
+  try {
+    if (state.editingId) {
+      const updated = await service.update(state.editingId, input);
+      setStatus(`Saved “${updated.title}”.`);
+    } else {
+      const created = await service.add(input);
+      setStatus(`Added “${created.title}”.`);
+    }
+    closeEditor();
+    await loadSnippets();
+  } catch (error) {
+    elements.formError.textContent = describeError(error, 'Could not save. Try again.');
+    elements.formError.hidden = false;
+  } finally {
+    elements.cancelButton.disabled = false;
+    elements.form.removeAttribute('aria-busy');
+    delete elements.editor.dataset['busy'];
+  }
+}
+
+async function copySnippet(snippet: Snippet): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(snippet.text);
+    setStatus(`Copied “${snippet.title}”.`, COPIED_FEEDBACK_MS);
+  } catch (error) {
+    console.error('VOKLI: clipboard write failed', error);
+    setStatus('Could not copy. Select the text in Edit and copy it manually.', 4000, true);
+  }
+}
+
+async function deleteSnippet(snippet: Snippet): Promise<void> {
+  state.pendingDeleteId = null;
+  try {
+    await service.remove(snippet.id);
+    setStatus(`Deleted “${snippet.title}”.`);
+    await loadSnippets();
+  } catch (error) {
+    setStatus(describeError(error, 'Could not delete. Try again.'), 4000, true);
+    render();
+  }
+}
+
+function setStatus(message: string, clearAfterMs = 3000, isError = false): void {
+  elements.status.textContent = message;
+  elements.status.classList.toggle('status-error', isError);
+  window.clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(() => {
+    elements.status.textContent = '';
+    elements.status.classList.remove('status-error');
+  }, clearAfterMs);
+}
+
+function clearToolbarBadge(): void {
+  chrome.action.setBadgeText({ text: '' }).catch((error: unknown) => {
+    console.error('VOKLI: could not clear badge', error);
+  });
+}
+
+function isSnippetStorageChange(changes: Record<string, unknown>, areaName: string): boolean {
+  return (
+    areaName === 'local' && Object.keys(changes).some((key) => key.startsWith(SNIPPET_KEY_PREFIX))
+  );
+}
+
+function init(): void {
+  clearToolbarBadge();
+
+  elements.newButton.addEventListener('click', () => openEditor(null));
+  elements.cancelButton.addEventListener('click', closeEditor);
+  elements.form.addEventListener('submit', (event) => void submitEditor(event));
+  elements.textInput.addEventListener('input', updateCounter);
+  elements.search.addEventListener('input', () => {
+    state.query = elements.search.value;
+    renderList();
+  });
+  elements.form.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeEditor();
+    }
+  });
+
+  // Keeps the list current when the background worker saves a selection while the popup is open.
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (isSnippetStorageChange(changes, areaName)) {
+      void loadSnippets();
+    }
+  });
+
+  void loadSnippets();
+}
+
+init();

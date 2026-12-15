@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VOKLI</title>
+    <link rel="stylesheet" href="../styles/app.css" />
+  </head>
+  <body class="popup-body">
+    <main class="app popup" id="app">
+      <header class="app-header">
+        <div class="brand">
+          <img class="brand-mark" src="/icons/icon32.png" width="24" height="24" alt="" />
+          <div>
+            <h1 class="brand-name">VOKLI</h1>
+            <p class="tagline">Simple. Useful. Open Source.</p>
+          </div>
+        </div>
+        <button type="button" id="new-snippet" class="button button-primary">New snippet</button>
+      </header>
+
+      <section id="editor" class="panel editor" aria-labelledby="editor-heading" hidden>
+        <h2 id="editor-heading" class="panel-heading">New snippet</h2>
+        <form id="snippet-form" novalidate>
+          <div class="field">
+            <label for="snippet-title">Title <span class="hint">(optional)</span></label>
+            <input id="snippet-title" name="title" type="text" maxlength="200" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="snippet-text">Text</label>
+            <textarea id="snippet-text" name="text" rows="5" maxlength="20000" required></textarea>
+            <p class="counter" id="text-counter" aria-live="polite"></p>
+          </div>
+          <p class="form-error" id="form-error" role="alert" hidden></p>
+          <div class="form-actions">
+            <button type="button" id="cancel-edit" class="button">Cancel</button>
+            <button type="submit" id="save-snippet" class="button button-primary">Save</button>
+          </div>
+        </form>
+      </section>
+
+      <div class="toolbar">
+        <label for="search" class="visually-hidden">Search snippets</label>
+        <input id="search" type="search" placeholder="Search snippets" autocomplete="off" />
+      </div>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="notice" class="notice" role="alert" hidden></p>
+      <ul id="snippet-list" class="snippet-list" aria-label="Saved snippets"></ul>
+      <div id="state-message" class="state-message" hidden></div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
