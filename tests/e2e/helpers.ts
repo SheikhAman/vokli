@@ -30,6 +30,8 @@ export function removeUserDataDir(dir: string): void {
 export async function launchExtension(userDataDir: string): Promise<ExtensionSession> {
   const executable = chromeExecutable();
   const context = await chromium.launchPersistentContext(userDataDir, {
+    // The 'chromium' channel runs full Chromium in headless mode; the default headless shell cannot load extensions.
+    channel: 'chromium',
     headless: true,
     ...(executable ? { executablePath: executable } : {}),
     args: [
