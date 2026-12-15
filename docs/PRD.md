@@ -46,7 +46,7 @@ Users need a small, local place to keep reusable text and copy it in one click, 
 - No text expansion (typing shortcuts that replace text in pages). That requires reading keystrokes on pages and therefore broad host permissions. Out of scope for the MVP and for the foreseeable roadmap unless it can be done with `activeTab` only.
 - No content script injected into web pages in the MVP.
 - No encryption of data at rest beyond what the browser profile provides. Snippets are not secrets; the privacy document says so.
-- No dark theme. The UI follows the system `color-scheme` only through neutral colors that work on both; a full theme switch is not justified for a small popup.
+- No dark theme. v0.1 ships a light theme only; a theme switch is not justified for a small popup.
 - No internationalization in v0.1 (English only).
 
 ## 6. Competitor analysis
