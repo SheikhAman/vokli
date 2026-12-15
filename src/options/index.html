@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VOKLI · Options</title>
+    <link rel="stylesheet" href="../styles/app.css" />
+  </head>
+  <body class="options-body">
+    <main class="app options">
+      <header class="app-header">
+        <div class="brand">
+          <img class="brand-mark" src="/icons/icon32.png" width="24" height="24" alt="" />
+          <div>
+            <h1 class="brand-name">VOKLI options</h1>
+            <p class="tagline">Simple. Useful. Open Source.</p>
+          </div>
+        </div>
+      </header>
+
+      <p class="summary" id="summary" role="status">Loading…</p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="notice" class="notice" role="alert" hidden></p>
+
+      <section class="panel" aria-labelledby="backup-heading">
+        <h2 id="backup-heading" class="panel-heading">Backup</h2>
+        <p class="panel-text">
+          Export saves all snippets to a JSON file on this device. Import adds snippets from a VOKLI
+          backup as new items; existing snippets are not changed.
+        </p>
+        <div class="form-actions form-actions-start">
+          <button type="button" id="export-button" class="button button-primary">
+            Export snippets
+          </button>
+          <label class="button file-button" for="import-input">
+            Import backup…
+            <input id="import-input" type="file" accept="application/json,.json" hidden />
+          </label>
+        </div>
+      </section>
+
+      <section class="panel panel-danger" aria-labelledby="clear-heading">
+        <h2 id="clear-heading" class="panel-heading">Delete all data</h2>
+        <p class="panel-text">
+          Permanently removes every snippet stored by VOKLI on this device. Export first if you want
+          a copy. This cannot be undone.
+        </p>
+        <form id="clear-form" novalidate>
+          <div class="field">
+            <label for="clear-confirm">Type <strong>DELETE</strong> to confirm</label>
+            <input id="clear-confirm" type="text" autocomplete="off" />
+          </div>
+          <div class="form-actions form-actions-start">
+            <button type="submit" id="clear-button" class="button button-danger" disabled>
+              Delete all snippets
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
