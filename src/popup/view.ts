@@ -1,5 +1,6 @@
 import type { Snippet } from '../types/snippet';
 import { createElement } from '../utils/dom';
+import { getDisplayTitle } from '../utils/validation';
 
 export interface SnippetItemActions {
   readonly copy: (snippet: Snippet) => void;
@@ -42,11 +43,15 @@ function createSnippetItem(
   state: SnippetItemState,
   actions: SnippetItemActions,
 ): HTMLLIElement {
-  const label = snippet.title;
-  const body = createElement('div', { className: 'snippet-body' }, [
-    createElement('h2', { className: 'snippet-title', text: snippet.title }),
-    createElement('p', { className: 'snippet-preview', text: snippet.text }),
-  ]);
+  const title = getDisplayTitle(snippet);
+  const label = title;
+  const previewChildren: HTMLElement[] = [
+    createElement('h2', { className: 'snippet-title', text: title }),
+  ];
+  if (snippet.text !== title) {
+    previewChildren.push(createElement('p', { className: 'snippet-preview', text: snippet.text }));
+  }
+  const body = createElement('div', { className: 'snippet-body' }, previewChildren);
 
   const isConfirming = state.pendingDeleteId === snippet.id;
   const buttons = isConfirming

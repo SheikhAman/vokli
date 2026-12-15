@@ -11,10 +11,8 @@ describe('validateDraft', () => {
     });
   });
 
-  it('derives the title from the first line when title is empty', () => {
-    expect(validateDraft({ title: '   ', text: 'First line\nsecond line' }).title).toBe(
-      'First line',
-    );
+  it('keeps the title empty when none is given', () => {
+    expect(validateDraft({ title: '   ', text: 'First line\nsecond line' }).title).toBe('');
   });
 
   it('rejects empty and whitespace-only text', () => {
@@ -43,8 +41,8 @@ describe('validateDraft', () => {
     ).toThrow(UserError);
   });
 
-  it('ignores non-string titles and falls back to a derived title', () => {
-    expect(validateDraft({ title: 123, text: 'Body' }).title).toBe('Body');
+  it('ignores non-string titles', () => {
+    expect(validateDraft({ title: 123, text: 'Body' }).title).toBe('');
   });
 });
 
@@ -81,7 +79,7 @@ describe('parseBackupSnippet', () => {
     expect(parseBackupSnippet({ ...valid, text: 'x'.repeat(LIMITS.textMaxLength + 1) })).toBeNull();
   });
 
-  it('derives a title when the stored title is blank', () => {
-    expect(parseBackupSnippet({ ...valid, title: '  ' })?.title).toBe('body');
+  it('keeps a blank title blank', () => {
+    expect(parseBackupSnippet({ ...valid, title: '  ' })?.title).toBe('');
   });
 });

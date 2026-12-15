@@ -30,8 +30,12 @@ export function validateDraft(input: { title?: unknown; text?: unknown }): Snipp
     throw new UserError(`Title must be ${LIMITS.titleMaxLength} characters or fewer.`);
   }
 
-  const title = rawTitle === '' ? deriveTitle(text) : rawTitle;
-  return { title, text };
+  return { title: rawTitle, text };
+}
+
+/** Title shown for a snippet: the saved title, or the derived one when none was given. */
+export function getDisplayTitle(snippet: { title: string; text: string }): string {
+  return snippet.title || deriveTitle(snippet.text);
 }
 
 /** Title used when the user leaves the title empty: first line, shortened. */
@@ -76,7 +80,7 @@ export function parseBackupSnippet(value: unknown): BackupSnippet | null {
     return null;
   }
   return {
-    title: title === '' ? deriveTitle(text) : title,
+    title,
     text,
     createdAt: value['createdAt'],
     updatedAt: value['updatedAt'],

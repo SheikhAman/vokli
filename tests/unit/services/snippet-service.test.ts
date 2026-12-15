@@ -25,7 +25,7 @@ describe('SnippetService', () => {
     const added = await service.add({ text: 'npm test' });
     expect(added).toEqual({
       id: 'id-1',
-      title: 'npm test',
+      title: '',
       text: 'npm test',
       createdAt: 1_000,
       updatedAt: 1_000,

@@ -36,6 +36,18 @@ describe('renderSnippetItems', () => {
     expect(list.querySelector('.snippet-preview')?.textContent).toBe(hostile.text);
   });
 
+  it('shows the derived title once and omits a duplicate preview', () => {
+    const list = document.createElement('ul');
+    renderSnippetItems(
+      list,
+      [{ id: 'd', title: '', text: 'npm test', createdAt: 1, updatedAt: 1 }],
+      { pendingDeleteId: null },
+      makeActions(),
+    );
+    expect(list.querySelector('.snippet-title')?.textContent).toBe('npm test');
+    expect(list.querySelector('.snippet-preview')).toBeNull();
+  });
+
   it('shows Copy, Edit and Delete with labels that name the snippet', () => {
     const list = document.createElement('ul');
     renderSnippetItems(

@@ -5,6 +5,7 @@ import { SnippetRepository } from '../storage/snippet-repository';
 import type { Snippet } from '../types/snippet';
 import { createElement, getElement } from '../utils/dom';
 import { describeError } from '../utils/errors';
+import { getDisplayTitle } from '../utils/validation';
 import { filterSnippets } from '../utils/search';
 import { hideMessage, renderMessage, renderSnippetItems } from './view';
 
@@ -174,10 +175,10 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
   try {
     if (state.editingId) {
       const updated = await service.update(state.editingId, input);
-      setStatus(`Saved “${updated.title}”.`);
+      setStatus(`Saved “${getDisplayTitle(updated)}”.`);
     } else {
       const created = await service.add(input);
-      setStatus(`Added “${created.title}”.`);
+      setStatus(`Added “${getDisplayTitle(created)}”.`);
     }
     closeEditor();
     await loadSnippets();
@@ -194,7 +195,7 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
 async function copySnippet(snippet: Snippet): Promise<void> {
   try {
     await navigator.clipboard.writeText(snippet.text);
-    setStatus(`Copied “${snippet.title}”.`, COPIED_FEEDBACK_MS);
+    setStatus(`Copied “${getDisplayTitle(snippet)}”.`, COPIED_FEEDBACK_MS);
   } catch (error) {
     console.error('VOKLI: clipboard write failed', error);
     setStatus('Could not copy. Select the text in Edit and copy it manually.', 4000, true);
@@ -205,7 +206,7 @@ async function deleteSnippet(snippet: Snippet): Promise<void> {
   state.pendingDeleteId = null;
   try {
     await service.remove(snippet.id);
-    setStatus(`Deleted “${snippet.title}”.`);
+    setStatus(`Deleted “${getDisplayTitle(snippet)}”.`);
     await loadSnippets();
   } catch (error) {
     setStatus(describeError(error, 'Could not delete. Try again.'), 4000, true);
