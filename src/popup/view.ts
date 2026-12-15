@@ -1,5 +1,6 @@
 import type { Snippet } from '../types/snippet';
 import { createElement } from '../utils/dom';
+import { createIcon, type IconName } from '../utils/icons';
 import { getDisplayTitle } from '../utils/validation';
 
 export interface SnippetItemActions {
@@ -33,6 +34,23 @@ export function renderMessage(container: HTMLElement, text: string, action?: HTM
   container.hidden = false;
 }
 
+export interface EmptyStateContent {
+  readonly icon: IconName;
+  readonly title: string;
+  readonly steps: readonly string[];
+}
+
+/** Empty library: an icon, a heading and the three ways to add a snippet. */
+export function renderEmptyState(container: HTMLElement, content: EmptyStateContent): void {
+  const steps = content.steps.map((step) => createElement('li', { text: step }));
+  container.replaceChildren(
+    createElement('div', { className: 'empty-icon' }, [createIcon(content.icon, 24)]),
+    createElement('h2', { className: 'empty-title', text: content.title }),
+    createElement('ol', { className: 'empty-steps' }, steps),
+  );
+  container.hidden = false;
+}
+
 export function hideMessage(container: HTMLElement): void {
   container.replaceChildren();
   container.hidden = true;
@@ -63,15 +81,25 @@ function createSnippetItem(
   const isConfirming = state.pendingDeleteId === snippet.id;
   const buttons = isConfirming
     ? [
-        createActionButton('Confirm delete', 'button-danger', `Confirm delete of ${label}`, () =>
-          actions.confirmDelete(snippet),
+        createActionButton(
+          'Confirm delete',
+          'button-danger',
+          `Confirm delete of ${label}`,
+          'trash',
+          () => actions.confirmDelete(snippet),
         ),
-        createActionButton('Keep', 'button-ghost', `Keep ${label}`, () => actions.cancelDelete()),
+        createActionButton('Keep', 'button-ghost', `Keep ${label}`, null, () =>
+          actions.cancelDelete(),
+        ),
       ]
     : [
-        createActionButton('Copy', 'button-primary', `Copy ${label}`, () => actions.copy(snippet)),
-        createActionButton('Edit', 'button-ghost', `Edit ${label}`, () => actions.edit(snippet)),
-        createActionButton('Delete', 'button-ghost', `Delete ${label}`, () =>
+        createActionButton('Copy', 'button-primary', `Copy ${label}`, 'copy', () =>
+          actions.copy(snippet),
+        ),
+        createActionButton('Edit', 'button-ghost', `Edit ${label}`, 'edit', () =>
+          actions.edit(snippet),
+        ),
+        createActionButton('Delete', 'button-ghost', `Delete ${label}`, 'trash', () =>
           actions.requestDelete(snippet),
         ),
       ];
@@ -84,13 +112,18 @@ function createActionButton(
   text: string,
   variant: string,
   ariaLabel: string,
+  icon: IconName | null,
   onClick: () => void,
 ): HTMLButtonElement {
-  const button = createElement('button', {
-    className: `button button-small ${variant}`,
-    text,
-    attributes: { type: 'button', 'aria-label': ariaLabel },
-  });
+  const children: (Node | string)[] = icon ? [createIcon(icon, 14), text] : [text];
+  const button = createElement(
+    'button',
+    {
+      className: `button button-small ${variant}`,
+      attributes: { type: 'button', 'aria-label': ariaLabel, title: text },
+    },
+    children,
+  );
   button.addEventListener('click', onClick);
   return button;
 }

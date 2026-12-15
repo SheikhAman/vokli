@@ -10,6 +10,13 @@ All notable changes to this project are documented here. The format follows
 
 - Optional image per snippet (PNG, JPEG, WebP or GIF, 512 KB maximum). Image-only snippets are allowed.
 - Copy an image snippet to the clipboard as PNG; text is included when present.
+- Options page: "How VOKLI works" guide, version number, and links to source, privacy notice and issue tracker.
+- Icons for search and snippet actions; empty library explains the three ways to add a snippet.
+- Ctrl+Enter (⌘+Enter on Mac) saves the snippet form.
+
+### Fixed
+
+- End-to-end tests failed in CI: the headless shell cannot load extensions; tests now use the full Chromium channel.
 
 ### Changed
 

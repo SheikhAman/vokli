@@ -17,6 +17,7 @@ const elements = {
   clearForm: getElement('clear-form', HTMLFormElement),
   clearConfirm: getElement('clear-confirm', HTMLInputElement),
   clearButton: getElement('clear-button', HTMLButtonElement),
+  version: getElement('version', HTMLSpanElement),
 };
 
 function setStatus(message: string, isError = false): void {
@@ -106,7 +107,13 @@ async function clearAllData(): Promise<void> {
   }
 }
 
+function showVersion(): void {
+  const { version } = chrome.runtime.getManifest();
+  elements.version.textContent = `VOKLI ${version}`;
+}
+
 function init(): void {
+  showVersion();
   elements.exportButton.addEventListener('click', () => void exportBackup());
   elements.importInput.addEventListener('change', () => {
     const file = elements.importInput.files?.[0];

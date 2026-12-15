@@ -4,11 +4,12 @@ import { createChromeLocalStorage } from '../storage/key-value-storage';
 import { SnippetRepository } from '../storage/snippet-repository';
 import type { Snippet } from '../types/snippet';
 import { createElement, getElement } from '../utils/dom';
+import { createIcon } from '../utils/icons';
 import { describeError } from '../utils/errors';
 import { getDisplayTitle } from '../utils/validation';
 import { dataUrlToPngBlob, readImageFile } from './image';
 import { filterSnippets } from '../utils/search';
-import { hideMessage, renderMessage, renderSnippetItems } from './view';
+import { hideMessage, renderEmptyState, renderMessage, renderSnippetItems } from './view';
 
 const COPIED_FEEDBACK_MS = 1500;
 
@@ -118,10 +119,15 @@ function renderList(): void {
 
   if (state.snippets.length === 0) {
     elements.list.replaceChildren();
-    renderMessage(
-      elements.stateMessage,
-      'No snippets yet. Add one above, or select text on any page, right-click, and choose “Save selection to VOKLI”.',
-    );
+    renderEmptyState(elements.stateMessage, {
+      icon: 'snippet',
+      title: 'No snippets yet',
+      steps: [
+        'Click New snippet to type or paste text, and optionally add an image.',
+        'Select text on any page, right-click, and choose “Save selection to VOKLI”.',
+        'Click Copy on any snippet to put it on your clipboard.',
+      ],
+    });
     return;
   }
 
@@ -297,11 +303,18 @@ function isSnippetStorageChange(changes: Record<string, unknown>, areaName: stri
 
 function init(): void {
   clearToolbarBadge();
+  elements.search.parentElement?.prepend(createIcon('search', 14));
 
   elements.newButton.addEventListener('click', () => openEditor(null));
   elements.cancelButton.addEventListener('click', closeEditor);
   elements.form.addEventListener('submit', (event) => void submitEditor(event));
   elements.textInput.addEventListener('input', updateCounter);
+  elements.textInput.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      elements.form.requestSubmit();
+    }
+  });
   elements.imageInput.addEventListener('change', () => void chooseImage());
   elements.removeImageButton.addEventListener('click', removeImage);
   elements.search.addEventListener('input', () => {
