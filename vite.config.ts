@@ -18,6 +18,7 @@ export default defineConfig({
       input: {
         'popup/index': srcPath('popup/index.html'),
         'options/index': srcPath('options/index.html'),
+        'capture/index': srcPath('capture/index.html'),
         'background/service-worker': srcPath('background/service-worker.ts'),
       },
       output: {

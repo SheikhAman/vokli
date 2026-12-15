@@ -30,3 +30,24 @@ describe('filterSnippets', () => {
     expect(snippets).toEqual(copy);
   });
 });
+
+describe('filterSnippets by kind', () => {
+  const image = 'data:image/png;base64,iVBORw0KGgo=';
+  const mixed: Snippet[] = [
+    { id: 't', title: 'Text one', text: 'alpha', createdAt: 0, updatedAt: 0 },
+    { id: 'i', title: 'Pic', text: '', image, createdAt: 0, updatedAt: 0 },
+  ];
+
+  it('shows text-only snippets for the text filter', () => {
+    expect(filterSnippets(mixed, '', 'text').map((s) => s.id)).toEqual(['t']);
+  });
+
+  it('shows only snippets with an image for the image filter', () => {
+    expect(filterSnippets(mixed, '', 'image').map((s) => s.id)).toEqual(['i']);
+  });
+
+  it('combines the kind filter with the query', () => {
+    expect(filterSnippets(mixed, 'alpha', 'image')).toEqual([]);
+    expect(filterSnippets(mixed, 'alpha', 'all').map((s) => s.id)).toEqual(['t']);
+  });
+});

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Save to VOKLI</title>
+    <link rel="stylesheet" href="../styles/app.css" />
+  </head>
+  <body class="popup-body capture-body">
+    <main class="app capture" id="app">
+      <header class="app-header">
+        <div class="brand">
+          <img class="brand-mark" src="/icons/icon32.png" width="24" height="24" alt="" />
+          <div>
+            <h1 class="brand-name">Save to VOKLI</h1>
+            <p class="tagline">Name it now, or leave it blank.</p>
+          </div>
+        </div>
+      </header>
+
+      <div id="preview" class="capture-preview" hidden></div>
+
+      <form id="capture-form" novalidate>
+        <div class="field">
+          <label for="capture-title">Title <span class="hint">(optional)</span></label>
+          <input id="capture-title" name="title" type="text" maxlength="80" autocomplete="off" />
+          <p class="hint" id="title-hint"></p>
+        </div>
+        <p class="form-error" id="capture-error" role="alert" hidden></p>
+        <div class="form-actions">
+          <button type="button" id="capture-cancel" class="button">Cancel</button>
+          <button type="submit" id="capture-save" class="button button-primary">Save</button>
+        </div>
+      </form>
+
+      <div id="capture-unavailable" class="state-message" hidden>
+        <p id="unavailable-text"></p>
+        <button type="button" id="unavailable-close" class="button">Close</button>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

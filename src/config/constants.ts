@@ -6,6 +6,13 @@ export const SCHEMA_VERSION = 1;
 
 export const CONTEXT_MENU_ID = 'vokli-save-selection';
 export const CONTEXT_MENU_TITLE = 'Save selection to VOKLI';
+export const IMAGE_CONTEXT_MENU_ID = 'vokli-save-image';
+export const IMAGE_CONTEXT_MENU_TITLE = 'Save image to VOKLI';
+
+/** Pending captures live in chrome.storage.session until the capture dialog reads them. */
+export const CAPTURE_KEY_PREFIX = 'vokli.capture.';
+export const CAPTURE_PAGE_PATH = 'capture/index.html';
+export const CAPTURE_WINDOW = { width: 400, height: 360 } as const;
 
 export const BACKUP_FORMAT = 'vokli-backup';
 export const BACKUP_VERSION = 1;

@@ -20,6 +20,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Right-click on text or an image opens a small Save dialog. Add a title, or leave it blank to use the first line of text (or “Image”).
+- Popup filter: All, Text, Images.
+- Images can be saved from a page with right-click when the site serves them with CORS access. Otherwise the dialog explains why.
+
+### Changed
+
 - Titles are stored as entered. A blank title shows the first line of text, and the duplicate preview is hidden.
 
 ## [0.1.0] - 2026-12-15

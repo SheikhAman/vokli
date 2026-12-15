@@ -20,7 +20,7 @@ The only data VOKLI handles is what you type or select yourself:
 - Snippet text (required, up to 10,000 characters).
 - Timestamps for when each snippet was created and last updated.
 - Images you choose from your device (PNG, JPEG, WebP or GIF, up to 512 KB each). They are stored inside the snippet as base64 text.
-- Text you select on a web page and save through the right-click menu. VOKLI receives only the selected text, not the page address, page content, or anything else on the page.
+- Text you select on a web page and save through the right-click menu. While the Save dialog is open, that text is held in `chrome.storage.session`, which is cleared when the browser closes. VOKLI receives only the selected text, not the page address, page content, or anything else on the page.
 
 ## What information is stored
 
@@ -37,6 +37,7 @@ Only when you choose to:
 
 - **Copy** places a snippet's text on the system clipboard. Other applications can then read the clipboard. VOKLI does not read the clipboard.
 - **Copy** of an image snippet places a PNG copy on the system clipboard.
+- **Right-click save** of an image downloads that image from its site in the background. The request is the same as opening the image in a tab. Sites that block cross-origin downloads cause a clear error instead.
 - **Export** creates a JSON file and downloads it to the location your browser uses for downloads. The file is not encrypted. Anyone with access to the file can read your snippets.
 
 VOKLI itself never uploads or transmits any data.

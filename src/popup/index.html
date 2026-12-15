@@ -60,6 +60,18 @@
         <input id="search" type="search" placeholder="Search snippets" autocomplete="off" />
       </div>
 
+      <div class="filter-group" role="radiogroup" aria-label="Show snippets">
+        <button type="button" class="chip" role="radio" aria-checked="true" data-filter="all">
+          All
+        </button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-filter="text">
+          Text
+        </button>
+        <button type="button" class="chip" role="radio" aria-checked="false" data-filter="image">
+          Images
+        </button>
+      </div>
+
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <p id="notice" class="notice" role="alert" hidden></p>
       <ul id="snippet-list" class="snippet-list" aria-label="Saved snippets"></ul>

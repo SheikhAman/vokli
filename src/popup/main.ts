@@ -8,7 +8,7 @@ import { createIcon } from '../utils/icons';
 import { describeError } from '../utils/errors';
 import { getDisplayTitle } from '../utils/validation';
 import { dataUrlToPngBlob, readImageFile } from './image';
-import { filterSnippets } from '../utils/search';
+import { filterSnippets, type SnippetKindFilter } from '../utils/search';
 import { hideMessage, renderEmptyState, renderMessage, renderSnippetItems } from './view';
 
 const COPIED_FEEDBACK_MS = 1500;
@@ -39,6 +39,7 @@ interface PopupState {
   snippets: Snippet[];
   unreadableCount: number;
   query: string;
+  kind: SnippetKindFilter;
   editingId: string | null;
   pendingDeleteId: string | null;
   loaded: boolean;
@@ -49,6 +50,7 @@ const state: PopupState = {
   snippets: [],
   unreadableCount: 0,
   query: '',
+  kind: 'all',
   editingId: null,
   pendingDeleteId: null,
   loaded: false,
@@ -131,10 +133,10 @@ function renderList(): void {
     return;
   }
 
-  const visible = filterSnippets(state.snippets, state.query);
+  const visible = filterSnippets(state.snippets, state.query, state.kind);
   if (visible.length === 0) {
     elements.list.replaceChildren();
-    renderMessage(elements.stateMessage, `No snippets match “${state.query.trim()}”.`);
+    renderMessage(elements.stateMessage, emptyFilterMessage());
     return;
   }
 
@@ -152,6 +154,17 @@ function renderList(): void {
       render();
     },
   });
+}
+
+function emptyFilterMessage(): string {
+  const query = state.query.trim();
+  if (query !== '') {
+    return `No ${state.kind === 'all' ? '' : `${state.kind} `}snippets match “${query}”.`;
+  }
+  if (state.kind === 'image') {
+    return 'No image snippets yet. Right-click an image on a page and choose “Save image to VOKLI”.';
+  }
+  return 'No text snippets yet.';
 }
 
 function openEditor(snippet: Snippet | null): void {
@@ -317,6 +330,18 @@ function init(): void {
   });
   elements.imageInput.addEventListener('change', () => void chooseImage());
   elements.removeImageButton.addEventListener('click', removeImage);
+  for (const chip of document.querySelectorAll<HTMLButtonElement>('.chip[data-filter]')) {
+    chip.addEventListener('click', () => {
+      const kind = chip.dataset['filter'];
+      if (kind === 'all' || kind === 'text' || kind === 'image') {
+        state.kind = kind;
+        for (const other of document.querySelectorAll<HTMLButtonElement>('.chip[data-filter]')) {
+          other.setAttribute('aria-checked', String(other === chip));
+        }
+        renderList();
+      }
+    });
+  }
   elements.search.addEventListener('input', () => {
     state.query = elements.search.value;
     renderList();

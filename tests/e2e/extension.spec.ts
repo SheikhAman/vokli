@@ -196,3 +196,68 @@ test('image snippets: attach, preview, copy as image, remove, and reject oversiz
   await expect(popup.locator('#form-error')).toContainText('512 KB');
   await expect(popup.locator('#image-preview')).toBeHidden();
 });
+
+test('right-click capture: the dialog saves a snippet with the typed title, or a derived one when blank', async () => {
+  await session.worker.evaluate(async () => {
+    await chrome.storage.session.set({
+      'vokli.capture.named': { text: 'Captured sentence from a page' },
+      'vokli.capture.unnamed': { text: 'Second capture with no title' },
+    });
+  });
+
+  const dialog = await openExtensionPage(session, 'capture/index.html?id=named');
+  await expect(dialog.locator('.capture-text')).toHaveText('Captured sentence from a page');
+  await dialog.fill('#capture-title', 'From the web');
+  await dialog.click('#capture-save');
+
+  const unnamed = await openExtensionPage(session, 'capture/index.html?id=unnamed');
+  await expect(unnamed.locator('#title-hint')).toContainText('Second capture with no title');
+  await unnamed.click('#capture-save');
+
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await expect(popup.locator('.snippet-title', { hasText: 'From the web' })).toHaveCount(1);
+  await expect(
+    popup.locator('.snippet-title', { hasText: 'Second capture with no title' }),
+  ).toHaveCount(1);
+
+  const spent = await openExtensionPage(session, 'capture/index.html?id=named');
+  await expect(spent.locator('#capture-unavailable')).toBeVisible();
+});
+
+test('capture shows a clear message when the image could not be downloaded', async () => {
+  await session.worker.evaluate(async () => {
+    await chrome.storage.session.set({
+      'vokli.capture.blocked': { error: 'This image cannot be downloaded from its site.' },
+    });
+  });
+  const dialog = await openExtensionPage(session, 'capture/index.html?id=blocked');
+  await expect(dialog.locator('#unavailable-text')).toContainText('cannot be downloaded');
+  await expect(dialog.locator('#capture-form')).toBeHidden();
+});
+
+test('filter chips show text or image snippets only', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await popup.click('#new-snippet');
+  await popup.fill('#snippet-text', 'Plain text entry');
+  await popup.click('#save-snippet');
+  await popup.click('#new-snippet');
+  await popup.setInputFiles('#snippet-image', {
+    name: 'dot.png',
+    mimeType: 'image/png',
+    buffer: ONE_PIXEL_PNG,
+  });
+  await popup.fill('#snippet-text', 'Caption');
+  await popup.click('#save-snippet');
+  await expect(popup.locator('.snippet-item')).toHaveCount(2);
+
+  await popup.click('.chip[data-filter="image"]');
+  await expect(popup.locator('.snippet-item')).toHaveCount(1);
+  await expect(popup.locator('.snippet-thumb')).toHaveCount(1);
+
+  await popup.click('.chip[data-filter="text"]');
+  await expect(popup.locator('.snippet-item')).toHaveCount(1);
+  await expect(popup.locator('.snippet-thumb')).toHaveCount(0);
+
+  await popup.click('.chip[data-filter="all"]');
+  await expect(popup.locator('.snippet-item')).toHaveCount(2);
+});
