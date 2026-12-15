@@ -32,6 +32,17 @@ export function imageDataUrlSize(dataUrl: string): number | null {
   return (base64.length / 4) * 3 - padding;
 }
 
+/** Returns the MIME type and base64 payload of a valid image data URL, or null. */
+export function parseImageDataUrl(dataUrl: string): { mime: string; base64: string } | null {
+  if (imageDataUrlSize(dataUrl) === null) {
+    return null;
+  }
+  const match = DATA_URL_PATTERN.exec(dataUrl);
+  const mime = match?.[1];
+  const base64 = match?.[2];
+  return mime === undefined || base64 === undefined ? null : { mime, base64 };
+}
+
 function validateImage(image: unknown): string | undefined {
   if (image === undefined || image === null || image === '') {
     return undefined;

@@ -16,8 +16,32 @@
             <p class="tagline">Simple. Useful. Open Source.</p>
           </div>
         </div>
-        <button type="button" id="new-snippet" class="button button-primary">New snippet</button>
+        <div class="header-actions">
+          <button
+            type="button"
+            id="open-settings"
+            class="icon-button"
+            aria-label="Open settings"
+            title="Settings, backup and help"
+          ></button>
+          <button type="button" id="new-snippet" class="button button-primary">New snippet</button>
+        </div>
       </header>
+
+      <nav class="tabs" role="tablist" aria-label="Snippet library" id="tabs">
+        <button type="button" class="tab" role="tab" aria-selected="true" data-filter="all">
+          <span>All</span><span class="tab-count" data-count="all"></span>
+        </button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-filter="favorite">
+          <span>Favorites</span><span class="tab-count" data-count="favorite"></span>
+        </button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-filter="text">
+          <span>Text</span><span class="tab-count" data-count="text"></span>
+        </button>
+        <button type="button" class="tab" role="tab" aria-selected="false" data-filter="image">
+          <span>Images</span><span class="tab-count" data-count="image"></span>
+        </button>
+      </nav>
 
       <section id="editor" class="panel editor" aria-labelledby="editor-heading" hidden>
         <h2 id="editor-heading" class="panel-heading">New snippet</h2>
@@ -68,18 +92,6 @@
       <div class="toolbar search-icon-wrap">
         <label for="search" class="visually-hidden">Search snippets</label>
         <input id="search" type="search" placeholder="Search snippets" autocomplete="off" />
-      </div>
-
-      <div class="filter-group" role="radiogroup" aria-label="Show snippets">
-        <button type="button" class="chip" role="radio" aria-checked="true" data-filter="all">
-          All
-        </button>
-        <button type="button" class="chip" role="radio" aria-checked="false" data-filter="text">
-          Text
-        </button>
-        <button type="button" class="chip" role="radio" aria-checked="false" data-filter="image">
-          Images
-        </button>
       </div>
 
       <div class="list-controls">

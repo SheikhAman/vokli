@@ -235,7 +235,7 @@ test('capture shows a clear message when the image could not be downloaded', asy
   await expect(dialog.locator('#capture-form')).toBeHidden();
 });
 
-test('filter chips show text or image snippets only', async () => {
+test('tabs show text or image snippets only, with counts', async () => {
   const popup = await openExtensionPage(session, 'popup/index.html');
   await popup.click('#new-snippet');
   await popup.fill('#snippet-text', 'Plain text entry');
@@ -250,15 +250,25 @@ test('filter chips show text or image snippets only', async () => {
   await popup.click('#save-snippet');
   await expect(popup.locator('.snippet-item')).toHaveCount(2);
 
-  await popup.click('.chip[data-filter="image"]');
+  await expect(popup.locator('.tab-count[data-count="all"]')).toHaveText('2');
+  await expect(popup.locator('.tab-count[data-count="image"]')).toHaveText('1');
+
+  await popup.click('.tab[data-filter="image"]');
+  await expect(popup.locator('.tab[data-filter="image"]')).toHaveAttribute('aria-selected', 'true');
   await expect(popup.locator('.snippet-item')).toHaveCount(1);
   await expect(popup.locator('.snippet-thumb')).toHaveCount(1);
 
-  await popup.click('.chip[data-filter="text"]');
+  await popup.click('.tab[data-filter="text"]');
   await expect(popup.locator('.snippet-item')).toHaveCount(1);
   await expect(popup.locator('.snippet-thumb')).toHaveCount(0);
 
-  await popup.click('.chip[data-filter="all"]');
+  await popup.keyboard.press('ArrowLeft');
+  await expect(popup.locator('.tab[data-filter="favorite"]')).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+
+  await popup.click('.tab[data-filter="all"]');
   await expect(popup.locator('.snippet-item')).toHaveCount(2);
 });
 
@@ -285,13 +295,13 @@ test('pin keeps a snippet at the top, and sort changes the order of the rest', a
   await addSnippet(popup, { title: 'Mango', text: 'm' });
   await expect(popup.locator('.snippet-title')).toHaveText(['Mango', 'Apple', 'Zebra']);
 
-  await popup.click('button[aria-label="Pin Zebra"]');
+  await popup.click('button[aria-label="Favorite Zebra"]');
   await expect(popup.locator('.snippet-title')).toHaveText(['Zebra', 'Mango', 'Apple']);
 
   await popup.selectOption('#sort-select', 'name');
   await expect(popup.locator('.snippet-title')).toHaveText(['Zebra', 'Apple', 'Mango']);
 
-  await popup.click('button[aria-label="Unpin Zebra"]');
+  await popup.click('button[aria-label="Remove Zebra from favorites"]');
   await expect(popup.locator('.snippet-title')).toHaveText(['Apple', 'Mango', 'Zebra']);
 });
 
@@ -378,4 +388,74 @@ test('keyboard shortcut to open the popup is declared in the manifest', () => {
 test('search box has focus when the popup opens', async () => {
   const popup = await openExtensionPage(session, 'popup/index.html');
   await expect(popup.locator('#search')).toBeFocused();
+});
+
+test('favorites tab lists only starred snippets', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Keep', text: 'k' });
+  await addSnippet(popup, { title: 'Other', text: 'o' });
+  await popup.click('.tab[data-filter="favorite"]');
+  await expect(popup.locator('#state-message')).toContainText('No favorites yet');
+
+  await popup.click('.tab[data-filter="all"]');
+  await popup.click('button[aria-label="Favorite Keep"]');
+  await expect(popup.locator('.tab-count[data-count="favorite"]')).toHaveText('1');
+  await popup.click('.tab[data-filter="favorite"]');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Keep']);
+});
+
+test('download saves a snippet as a safely named text file', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: '../evil: name?', text: 'file body' });
+  const [download] = await Promise.all([
+    popup.waitForEvent('download'),
+    popup.click('button[aria-label="Download ../evil: name?"]'),
+  ]);
+  expect(download.suggestedFilename()).toBe('evil name.txt');
+  const filePath = await download.path();
+  expect(readFileSync(filePath, 'utf8')).toBe('file body');
+  await expect(popup.locator('#status')).toContainText('Saved');
+});
+
+test('share hands the snippet to the system share sheet when available', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Hello', text: 'share me' });
+  await popup.evaluate(() => {
+    const calls: unknown[] = [];
+    (window as unknown as { shareCalls: unknown[] }).shareCalls = calls;
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: (data: unknown) => {
+        calls.push(data);
+        return Promise.resolve();
+      },
+    });
+  });
+  await popup.click('button[aria-label="Share Hello"]');
+  await expect(popup.locator('#status')).toContainText('Shared');
+  const calls = await popup.evaluate(
+    () => (window as unknown as { shareCalls: unknown[] }).shareCalls,
+  );
+  expect(calls).toEqual([{ title: 'Hello', text: 'share me' }]);
+});
+
+test('share falls back to copy when the browser has no share sheet', async () => {
+  await session.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Hello', text: 'fallback text' });
+  await popup.evaluate(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
+  });
+  await popup.click('button[aria-label="Share Hello"]');
+  await expect(popup.locator('#status')).toContainText('copied instead');
+  expect(await popup.evaluate(() => navigator.clipboard.readText())).toBe('fallback text');
+});
+
+test('settings button opens the options page', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  const [options] = await Promise.all([
+    session.context.waitForEvent('page'),
+    popup.click('#open-settings'),
+  ]);
+  await expect(options).toHaveURL(/options\/index\.html/);
 });

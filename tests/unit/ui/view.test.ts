@@ -19,6 +19,8 @@ function makeActions(): SnippetItemActions {
   return {
     copy: vi.fn(),
     togglePin: vi.fn(),
+    share: vi.fn(),
+    download: vi.fn(),
     filterByTag: vi.fn(),
     edit: vi.fn(),
     requestDelete: vi.fn(),
@@ -50,7 +52,7 @@ describe('renderSnippetItems', () => {
     expect(list.querySelector('.snippet-preview')).toBeNull();
   });
 
-  it('shows Copy, Edit and Delete with labels that name the snippet', () => {
+  it('shows Copy, Share, Download, Edit and Delete with labels that name the snippet', () => {
     const list = document.createElement('ul');
     renderSnippetItems(
       list,
@@ -61,7 +63,13 @@ describe('renderSnippetItems', () => {
     const labels = [...list.querySelectorAll('.snippet-actions button')].map((b) =>
       b.getAttribute('aria-label'),
     );
-    expect(labels).toEqual(['Copy Sign-off', 'Edit Sign-off', 'Delete Sign-off']);
+    expect(labels).toEqual([
+      'Copy Sign-off',
+      'Share Sign-off',
+      'Download Sign-off',
+      'Edit Sign-off',
+      'Delete Sign-off',
+    ]);
   });
 
   it('switches to confirm and keep buttons while delete is pending', () => {
@@ -75,13 +83,17 @@ describe('renderSnippetItems', () => {
     const list = document.createElement('ul');
     const actions = makeActions();
     renderSnippetItems(list, [hostile], { pendingDeleteId: null }, actions);
-    const [copy, edit, remove] = [
+    const [copy, share, download, edit, remove] = [
       ...list.querySelectorAll<HTMLButtonElement>('.snippet-actions button'),
     ];
     copy?.click();
+    share?.click();
+    download?.click();
     edit?.click();
     remove?.click();
     expect(actions.copy).toHaveBeenCalledWith(hostile);
+    expect(actions.share).toHaveBeenCalledWith(hostile);
+    expect(actions.download).toHaveBeenCalledWith(hostile);
     expect(actions.edit).toHaveBeenCalledWith(hostile);
     expect(actions.requestDelete).toHaveBeenCalledWith(hostile);
   });
@@ -106,7 +118,7 @@ describe('pin and tags', () => {
     renderSnippetItems(list, [pinned], { pendingDeleteId: null }, actions);
     const pin = list.querySelector<HTMLButtonElement>('.pin-button');
     expect(pin?.getAttribute('aria-pressed')).toBe('true');
-    expect(pin?.getAttribute('aria-label')).toBe('Unpin Note');
+    expect(pin?.getAttribute('aria-label')).toBe('Remove Note from favorites');
     pin?.click();
     expect(actions.togglePin).toHaveBeenCalledWith(pinned);
   });

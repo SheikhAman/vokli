@@ -14,7 +14,8 @@ VOKLI keeps the text you reuse one click away: canned replies, sign-offs, shell 
 - Save snippets from the toolbar popup, with an optional title.
 - Search titles and text instantly. Filter by type or tag, and sort by recent, A-Z or most used.
 - Copy any snippet to the clipboard with one click. Add placeholders such as {{date}} or {{name}} that are filled in when you copy.
-- Pin favourite snippets, add tags, and undo an accidental delete.
+- Favorites, tags and tabs (All, Favorites, Text, Images) keep a large library tidy. Undo an accidental delete.
+- Share a snippet through the system share sheet, or save it as a text or image file.
 - Attach an image to a snippet and copy it back as an image.
 - Select text on any page, right-click, and choose "Save selection to VOKLI". Right-click an image to save it too.
 - Open VOKLI with Alt+Shift+V. Dark theme follows your system.

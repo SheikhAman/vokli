@@ -13,7 +13,11 @@ All notable changes to this project are documented here. The format follows
 - Options page: "How VOKLI works" guide, version number, and links to source, privacy notice and issue tracker.
 - Icons for search and snippet actions; empty library explains the three ways to add a snippet.
 - Ctrl+Enter (⌘+Enter on Mac) saves the snippet form.
-- Pin snippets to keep them at the top of the list.
+- Tab bar at the top of the popup: All, Favorites, Text and Images, each with a count. Arrow keys move between tabs.
+- Favorites: star a snippet to keep it at the top of the list and in the Favorites tab.
+- Share: send a snippet (text and image) to the system share sheet. Where the browser has none, the snippet is copied instead.
+- Save as file: download a snippet as a `.txt` file, and its image in the original format. File names are sanitized (no path separators, control or direction-override characters, or reserved Windows names).
+- Settings button in the popup header opens the Options page.
 - Tags (up to 5 per snippet, 24 characters each) with a tag filter in the popup.
 - Sort by Recent, A–Z or Most used. The use count is a local number stored with the snippet.
 - Placeholders in snippet text: `{{date}}`, `{{time}}`, `{{datetime}}`, `{{weekday}}` and `{{year}}` are filled in when you copy. Any other `{{name}}` asks you for a value in a small Fill in panel.
@@ -30,7 +34,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Right-click on text or an image opens a small Save dialog. Add a title, or leave it blank to use the first line of text (or “Image”).
-- Popup filter: All, Text, Images.
+- The All, Text and Images filter chips became tabs. Snippet actions are icon buttons: Share, Save as file, Edit, Delete.
 - Images can be saved from a page with right-click when the site serves them with CORS access. Otherwise the dialog explains why.
 - Titles are stored as entered. A blank title shows the first line of text, and the duplicate preview is hidden.
 

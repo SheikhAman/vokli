@@ -6,6 +6,8 @@ import { getDisplayTitle } from '../utils/validation';
 export interface SnippetItemActions {
   readonly copy: (snippet: Snippet) => void;
   readonly togglePin: (snippet: Snippet) => void;
+  readonly share: (snippet: Snippet) => void;
+  readonly download: (snippet: Snippet) => void;
   readonly filterByTag: (tag: string) => void;
   readonly edit: (snippet: Snippet) => void;
   readonly requestDelete: (snippet: Snippet) => void;
@@ -72,11 +74,11 @@ function createSnippetItem(
       attributes: {
         type: 'button',
         'aria-pressed': String(snippet.pinned === true),
-        'aria-label': snippet.pinned ? `Unpin ${label}` : `Pin ${label}`,
-        title: snippet.pinned ? 'Unpin' : 'Pin to top',
+        'aria-label': snippet.pinned ? `Remove ${label} from favorites` : `Favorite ${label}`,
+        title: snippet.pinned ? 'Remove from favorites' : 'Add to favorites',
       },
     },
-    [createIcon('pin', 14, snippet.pinned === true)],
+    [createIcon('star', 15, snippet.pinned === true)],
   );
   pinButton.addEventListener('click', () => actions.togglePin(snippet));
 
@@ -128,16 +130,38 @@ function createSnippetItem(
         createActionButton('Copy', 'button-primary', `Copy ${label}`, 'copy', () =>
           actions.copy(snippet),
         ),
-        createActionButton('Edit', 'button-ghost', `Edit ${label}`, 'edit', () =>
-          actions.edit(snippet),
-        ),
-        createActionButton('Delete', 'button-ghost', `Delete ${label}`, 'trash', () =>
-          actions.requestDelete(snippet),
-        ),
+        createElement('div', { className: 'snippet-tools' }, [
+          createIconButton('share', 'Share', `Share ${label}`, () => actions.share(snippet)),
+          createIconButton('download', 'Save as file', `Download ${label}`, () =>
+            actions.download(snippet),
+          ),
+          createIconButton('edit', 'Edit', `Edit ${label}`, () => actions.edit(snippet)),
+          createIconButton('trash', 'Delete', `Delete ${label}`, () =>
+            actions.requestDelete(snippet),
+          ),
+        ]),
       ];
 
   const actionsRow = createElement('div', { className: 'snippet-actions' }, buttons);
   return createElement('li', { className: 'snippet-item' }, [body, actionsRow]);
+}
+
+function createIconButton(
+  icon: IconName,
+  title: string,
+  ariaLabel: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const button = createElement(
+    'button',
+    {
+      className: 'icon-button',
+      attributes: { type: 'button', 'aria-label': ariaLabel, title },
+    },
+    [createIcon(icon, 15)],
+  );
+  button.addEventListener('click', onClick);
+  return button;
 }
 
 function createActionButton(

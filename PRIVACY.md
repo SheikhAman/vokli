@@ -19,7 +19,7 @@ The only data VOKLI handles is what you type or select yourself:
 - Snippet titles (optional, up to 80 characters).
 - Snippet text (required, up to 10,000 characters).
 - Timestamps for when each snippet was created and last updated.
-- Optional tags, a pinned flag and a copy count for each snippet. The copy count is a local number used only for the Most used sort. It is never sent anywhere.
+- Optional tags, a favorite flag and a copy count for each snippet. The copy count is a local number used only for the Most used sort. It is never sent anywhere.
 - Images you choose from your device (PNG, JPEG, WebP or GIF, up to 512 KB each). They are stored inside the snippet as base64 text.
 - Text you select on a web page and save through the right-click menu. While the Save dialog is open, that text is held in `chrome.storage.session`, which is cleared when the browser closes. VOKLI receives only the selected text, not the page address, page content, or anything else on the page.
 
@@ -37,6 +37,8 @@ All snippets are stored with `chrome.storage.local`, the browser's extension-loc
 Only when you choose to:
 
 - **Copy** places a snippet's text on the system clipboard. Other applications can then read the clipboard. VOKLI does not read the clipboard.
+- **Share** opens the operating system's share sheet when the browser provides one. VOKLI does not send the snippet anywhere itself; you choose the destination in the system dialog. Where there is no share sheet, VOKLI copies the snippet to the clipboard instead.
+- **Save as file** creates a local file through the browser's normal download flow. It needs no extra permission and makes no network request.
 - **Copy** of an image snippet places a PNG copy on the system clipboard.
 - **Right-click save** of an image downloads that image from its site in the background. The request is the same as opening the image in a tab. Sites that block cross-origin downloads cause a clear error instead.
 - **Export** creates a JSON file and downloads it to the location your browser uses for downloads. The file is not encrypted. Anyone with access to the file can read your snippets.

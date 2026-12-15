@@ -10,12 +10,15 @@ import { getDisplayTitle } from '../utils/validation';
 import { sortSnippets, type SnippetSort } from '../utils/sort';
 import { collectTags } from '../utils/tags';
 import { applyTemplate, findCustomFields } from '../utils/template';
+import { buildSnippetFiles, saveFile } from '../utils/download';
 import { dataUrlToPngBlob, readImageFile } from './image';
+import { shareSnippet } from './share';
 import { filterSnippets, type SnippetKindFilter } from '../utils/search';
 import { hideMessage, renderEmptyState, renderMessage, renderSnippetItems } from './view';
 
 const COPIED_FEEDBACK_MS = 1500;
 const UNDO_WINDOW_MS = 8000;
+const DOWNLOAD_STAGGER_MS = 300;
 
 const service = new SnippetService(new SnippetRepository(createChromeLocalStorage()));
 
@@ -34,6 +37,9 @@ const elements = {
   fillForm: getElement('fill-form', HTMLFormElement),
   fillFields: getElement('fill-fields', HTMLDivElement),
   fillCancel: getElement('fill-cancel', HTMLButtonElement),
+  fillSubmit: getElement('fill-copy', HTMLButtonElement),
+  settingsButton: getElement('open-settings', HTMLButtonElement),
+  tabs: getElement('tabs', HTMLElement),
   undoBar: getElement('undo-bar', HTMLDivElement),
   undoText: getElement('undo-text', HTMLSpanElement),
   undoButton: getElement('undo-button', HTMLButtonElement),
@@ -49,6 +55,14 @@ const elements = {
   stateMessage: getElement('state-message', HTMLDivElement),
 };
 
+type SnippetAction = 'copy' | 'share' | 'download';
+
+const FILL_BUTTON_LABELS: Readonly<Record<SnippetAction, string>> = {
+  copy: 'Copy',
+  share: 'Share',
+  download: 'Save file',
+};
+
 interface PopupState {
   snippets: Snippet[];
   unreadableCount: number;
@@ -58,6 +72,7 @@ interface PopupState {
   tag: string | null;
   editingId: string | null;
   fillingSnippet: Snippet | null;
+  fillingAction: SnippetAction;
   pendingDeleteId: string | null;
   loaded: boolean;
   loadError: string | null;
@@ -72,6 +87,7 @@ const state: PopupState = {
   tag: null,
   editingId: null,
   fillingSnippet: null,
+  fillingAction: 'copy',
   pendingDeleteId: null,
   loaded: false,
   loadError: null,
@@ -103,7 +119,33 @@ async function loadSnippets(): Promise<void> {
 
 function render(): void {
   renderNotice();
+  renderTabs();
   renderTagSelect();
+  renderList();
+}
+
+function renderTabs(): void {
+  const counts: Record<SnippetKindFilter, number> = {
+    all: state.snippets.length,
+    favorite: state.snippets.filter((snippet) => snippet.pinned === true).length,
+    text: state.snippets.filter((snippet) => !snippet.image).length,
+    image: state.snippets.filter((snippet) => snippet.image).length,
+  };
+  for (const tab of elements.tabs.querySelectorAll<HTMLButtonElement>('.tab[data-filter]')) {
+    const kind = tab.dataset['filter'] as SnippetKindFilter;
+    const selected = kind === state.kind;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    const count = tab.querySelector('.tab-count');
+    if (count) {
+      count.textContent = state.loaded ? String(counts[kind]) : '';
+    }
+  }
+}
+
+function selectTab(kind: SnippetKindFilter): void {
+  state.kind = kind;
+  renderTabs();
   renderList();
 }
 
@@ -185,7 +227,9 @@ function renderList(): void {
 
   hideMessage(elements.stateMessage);
   renderSnippetItems(elements.list, visible, state, {
-    copy: (snippet) => void copySnippet(snippet),
+    copy: (snippet) => void runAction(snippet, 'copy'),
+    share: (snippet) => void runAction(snippet, 'share'),
+    download: (snippet) => void runAction(snippet, 'download'),
     togglePin: (snippet) => void togglePin(snippet),
     filterByTag: (tag) => {
       state.tag = tag;
@@ -211,6 +255,9 @@ function emptyFilterMessage(): string {
   }
   if (state.tag !== null) {
     return `No snippets tagged “${state.tag}” here.`;
+  }
+  if (state.kind === 'favorite') {
+    return 'No favorites yet. Click the star on a snippet to keep it here.';
   }
   if (state.kind === 'image') {
     return 'No image snippets yet. Right-click an image on a page and choose “Save image to VOKLI”.';
@@ -312,18 +359,90 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
   }
 }
 
-/** Copies a snippet. Custom {{fields}} open the fill-in panel first; built-ins fill automatically. */
-async function copySnippet(snippet: Snippet): Promise<void> {
+/** Copies, shares or saves a snippet. Custom {{fields}} open the fill-in panel first. */
+async function runAction(snippet: Snippet, action: SnippetAction): Promise<void> {
   const fields = findCustomFields(snippet.text);
   if (fields.length > 0) {
-    openFillPanel(snippet, fields);
+    openFillPanel(snippet, fields, action);
     return;
   }
-  await performCopy(snippet, {});
+  await performAction(snippet, {}, action);
 }
 
-async function performCopy(snippet: Snippet, values: Record<string, string>): Promise<void> {
+async function performAction(
+  snippet: Snippet,
+  values: Record<string, string>,
+  action: SnippetAction,
+): Promise<void> {
+  if (action === 'copy') {
+    await performCopy(snippet, values);
+    return;
+  }
   const text = applyTemplate(snippet.text, values);
+  try {
+    const completed =
+      action === 'share' ? await performShare(snippet, text) : saveSnippetFiles(snippet, text);
+    if (completed) {
+      recordUse(snippet);
+    }
+  } catch (error) {
+    console.error(`VOKLI: ${action} failed`, error);
+    setStatus(
+      action === 'share'
+        ? 'Could not share this snippet.'
+        : 'Could not save this snippet as a file.',
+      4000,
+      true,
+    );
+  }
+}
+
+async function performShare(snippet: Snippet, text: string): Promise<boolean> {
+  const outcome = await shareSnippet(snippet, text);
+  if (outcome === 'shared') {
+    setStatus(`Shared “${getDisplayTitle(snippet)}”.`, COPIED_FEEDBACK_MS);
+    return true;
+  }
+  if (outcome === 'cancelled') {
+    return false;
+  }
+  await performCopy(snippet, {}, text);
+  setStatus('Sharing is not available in this browser, so the snippet was copied instead.', 4000);
+  return false;
+}
+
+function saveSnippetFiles(snippet: Snippet, text: string): boolean {
+  const files = buildSnippetFiles(snippet, text);
+  if (files.length === 0) {
+    setStatus('Nothing to save. This snippet has no text or image.', 4000, true);
+    return false;
+  }
+  files.forEach((file, index) => {
+    window.setTimeout(() => {
+      saveFile(file);
+    }, index * DOWNLOAD_STAGGER_MS);
+  });
+  setStatus(
+    files.length === 1
+      ? `Saved “${files[0]?.name ?? ''}”.`
+      : `Saved ${String(files.length)} files.`,
+    4000,
+  );
+  return true;
+}
+
+function recordUse(snippet: Snippet): void {
+  service.recordCopy(snippet.id).catch((error: unknown) => {
+    console.error('VOKLI: could not record use', error);
+  });
+}
+
+async function performCopy(
+  snippet: Snippet,
+  values: Record<string, string>,
+  resolvedText?: string,
+): Promise<void> {
+  const text = resolvedText ?? applyTemplate(snippet.text, values);
   try {
     if (snippet.image) {
       await copyImage(snippet.image, text);
@@ -336,9 +455,7 @@ async function performCopy(snippet: Snippet, values: Record<string, string>): Pr
     setStatus('Could not copy. Select the text in Edit and copy it manually.', 4000, true);
     return;
   }
-  service.recordCopy(snippet.id).catch((error: unknown) => {
-    console.error('VOKLI: could not record copy', error);
-  });
+  recordUse(snippet);
 }
 
 async function copyImage(image: string, text: string): Promise<void> {
@@ -349,8 +466,10 @@ async function copyImage(image: string, text: string): Promise<void> {
   await navigator.clipboard.write([new ClipboardItem(items)]);
 }
 
-function openFillPanel(snippet: Snippet, fields: readonly string[]): void {
+function openFillPanel(snippet: Snippet, fields: readonly string[], action: SnippetAction): void {
   state.fillingSnippet = snippet;
+  state.fillingAction = action;
+  elements.fillSubmit.textContent = FILL_BUTTON_LABELS[action];
   const rows = fields.map((field, index) => {
     const id = `fill-field-${String(index)}`;
     const input = createElement('input', {
@@ -382,8 +501,9 @@ async function submitFillPanel(event: SubmitEvent): Promise<void> {
   for (const input of elements.fillFields.querySelectorAll('input')) {
     values[input.dataset['field'] ?? ''] = input.value;
   }
+  const action = state.fillingAction;
   closeFillPanel();
-  await performCopy(snippet, values);
+  await performAction(snippet, values, action);
 }
 
 async function togglePin(snippet: Snippet): Promise<void> {
@@ -488,18 +608,32 @@ function init(): void {
   });
   elements.imageInput.addEventListener('change', () => void chooseImage());
   elements.removeImageButton.addEventListener('click', removeImage);
-  for (const chip of document.querySelectorAll<HTMLButtonElement>('.chip[data-filter]')) {
-    chip.addEventListener('click', () => {
-      const kind = chip.dataset['filter'];
-      if (kind === 'all' || kind === 'text' || kind === 'image') {
-        state.kind = kind;
-        for (const other of document.querySelectorAll<HTMLButtonElement>('.chip[data-filter]')) {
-          other.setAttribute('aria-checked', String(other === chip));
-        }
-        renderList();
+  const tabButtons = [...elements.tabs.querySelectorAll<HTMLButtonElement>('.tab[data-filter]')];
+  tabButtons.forEach((tab, index) => {
+    tab.addEventListener('click', () => {
+      const kind = tab.dataset['filter'];
+      if (kind === 'all' || kind === 'favorite' || kind === 'text' || kind === 'image') {
+        selectTab(kind);
       }
     });
-  }
+    tab.addEventListener('keydown', (event) => {
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+      if (step === 0) {
+        return;
+      }
+      event.preventDefault();
+      const next = tabButtons[(index + step + tabButtons.length) % tabButtons.length];
+      next?.focus();
+      next?.click();
+    });
+  });
+  elements.settingsButton.append(createIcon('settings', 16));
+  elements.settingsButton.addEventListener('click', () => {
+    chrome.runtime.openOptionsPage().catch((error: unknown) => {
+      console.error('VOKLI: could not open settings', error);
+      setStatus('Could not open settings.', 4000, true);
+    });
+  });
   elements.search.addEventListener('input', () => {
     state.query = elements.search.value;
     renderList();

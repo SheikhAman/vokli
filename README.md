@@ -11,10 +11,12 @@ VOKLI is built with TypeScript and Manifest V3. It requests only the `storage` a
 ## Features
 
 - **Save snippets** from the toolbar popup, with an optional title.
-- **Search** titles and text instantly, case-insensitively. Filter by All, Text or Images, and by tag.
+- **Tabs and search:** All, Favorites, Text and Images tabs with counts. Search titles and text instantly, case-insensitively, and filter by tag.
 - **Copy** any snippet to the clipboard with one click.
 - **Placeholders:** `{{date}}`, `{{time}}`, `{{datetime}}`, `{{weekday}}` and `{{year}}` fill in automatically. Any other `{{name}}` asks you for a value before copying.
-- **Pin and tag:** pinned snippets stay on top. Add up to five tags per snippet. Sort by Recent, A–Z or Most used.
+- **Favorites and tags:** star a snippet to keep it on top and in the Favorites tab. Add up to five tags per snippet. Sort by Recent, A–Z or Most used.
+- **Share:** send a snippet to the system share sheet where your browser supports it. Otherwise VOKLI copies it.
+- **Save as file:** download a snippet as a `.txt` file, plus its image in the original format. No download permission is needed, and file names are sanitized.
 - **Undo** a delete for eight seconds.
 - **Keyboard shortcut:** Alt+Shift+V opens VOKLI. Change it at `chrome://extensions/shortcuts`.
 - **Dark theme** follows your system setting.

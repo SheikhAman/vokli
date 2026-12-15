@@ -42,6 +42,34 @@ const ICONS = {
     { tag: 'path', attributes: { d: 'M3 7v6h6' } },
     { tag: 'path', attributes: { d: 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13' } },
   ],
+  share: [
+    { tag: 'circle', attributes: { cx: '18', cy: '5', r: '3' } },
+    { tag: 'circle', attributes: { cx: '6', cy: '12', r: '3' } },
+    { tag: 'circle', attributes: { cx: '18', cy: '19', r: '3' } },
+    { tag: 'path', attributes: { d: 'M8.6 13.5l6.8 4M15.4 6.5l-6.8 4' } },
+  ],
+  download: [
+    { tag: 'path', attributes: { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' } },
+    { tag: 'path', attributes: { d: 'M7 10l5 5 5-5' } },
+    { tag: 'path', attributes: { d: 'M12 15V3' } },
+  ],
+  star: [
+    {
+      tag: 'path',
+      attributes: {
+        d: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3-6.2 3.3L7 14.2 2 9.3l6.9-1z',
+      },
+    },
+  ],
+  settings: [
+    { tag: 'circle', attributes: { cx: '12', cy: '12', r: '3' } },
+    {
+      tag: 'path',
+      attributes: {
+        d: 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+      },
+    },
+  ],
   search: [
     { tag: 'circle', attributes: { cx: '11', cy: '11', r: '7' } },
     { tag: 'path', attributes: { d: 'M21 21l-4.3-4.3' } },
