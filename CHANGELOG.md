@@ -13,6 +13,15 @@ All notable changes to this project are documented here. The format follows
 - Options page: "How VOKLI works" guide, version number, and links to source, privacy notice and issue tracker.
 - Icons for search and snippet actions; empty library explains the three ways to add a snippet.
 - Ctrl+Enter (⌘+Enter on Mac) saves the snippet form.
+- Pin snippets to keep them at the top of the list.
+- Tags (up to 5 per snippet, 24 characters each) with a tag filter in the popup.
+- Sort by Recent, A–Z or Most used. The use count is a local number stored with the snippet.
+- Placeholders in snippet text: `{{date}}`, `{{time}}`, `{{datetime}}`, `{{weekday}}` and `{{year}}` are filled in when you copy. Any other `{{name}}` asks you for a value in a small Fill in panel.
+- Undo for delete: the popup keeps a short Undo bar for eight seconds.
+- Keyboard shortcut Alt+Shift+V opens VOKLI (changeable at chrome://extensions/shortcuts).
+- Dark theme that follows the system setting.
+- The search box has focus when the popup opens.
+- Backups include tags, pinned state and images.
 
 ### Fixed
 

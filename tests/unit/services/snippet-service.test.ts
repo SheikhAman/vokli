@@ -171,3 +171,83 @@ describe('SnippetService images', () => {
     );
   });
 });
+
+describe('SnippetService pin, tags, copy count and undo', () => {
+  function build(): { service: SnippetService; storage: MemoryStorage } {
+    const storage = new MemoryStorage();
+    let counter = 0;
+    const service = new SnippetService(new SnippetRepository(storage), {
+      now: () => 100,
+      createId: () => `n-${String(++counter)}`,
+    });
+    return { service, storage };
+  }
+
+  it('stores normalized tags and keeps them when other fields change', async () => {
+    const { service } = build();
+    const added = await service.add({ text: 'body', tags: 'Work, email, work' });
+    expect(added.tags).toEqual(['Work', 'email']);
+    const edited = await service.update(added.id, { text: 'new body' });
+    expect(edited.tags).toEqual(['Work', 'email']);
+    const cleared = await service.update(added.id, { text: 'new body', tags: '' });
+    expect(cleared).not.toHaveProperty('tags');
+  });
+
+  it('rejects too many tags', async () => {
+    const { service } = build();
+    await expect(service.add({ text: 'x', tags: 'a,b,c,d,e,f' })).rejects.toThrow('at most 5 tags');
+  });
+
+  it('pins and unpins without changing updatedAt', async () => {
+    const { service } = build();
+    const added = await service.add({ text: 'x' });
+    const pinned = await service.setPinned(added.id, true);
+    expect(pinned.pinned).toBe(true);
+    expect(pinned.updatedAt).toBe(added.updatedAt);
+    const unpinned = await service.setPinned(added.id, false);
+    expect(unpinned).not.toHaveProperty('pinned');
+  });
+
+  it('keeps pin and copy count through edits', async () => {
+    const { service } = build();
+    const added = await service.add({ text: 'x' });
+    await service.setPinned(added.id, true);
+    await service.recordCopy(added.id);
+    await service.recordCopy(added.id);
+    const edited = await service.update(added.id, { text: 'y' });
+    expect(edited.pinned).toBe(true);
+    expect(edited.useCount).toBe(2);
+  });
+
+  it('reports missing snippets for pin and copy count', async () => {
+    const { service } = build();
+    await expect(service.setPinned('nope', true)).rejects.toThrow('no longer exists');
+    await expect(service.recordCopy('nope')).rejects.toThrow('no longer exists');
+  });
+
+  it('restores a deleted snippet and ignores restoring one that already exists', async () => {
+    const { service } = build();
+    const added = await service.add({ title: 'Keep', text: 'body' });
+    await service.remove(added.id);
+    expect((await service.list()).snippets).toHaveLength(0);
+    await service.restore(added);
+    await service.restore(added);
+    expect((await service.list()).snippets).toEqual([added]);
+  });
+
+  it('refuses to restore a malformed object', async () => {
+    const { service } = build();
+    await expect(service.restore({ id: '' } as never)).rejects.toThrow('cannot be restored');
+  });
+
+  it('round-trips tags and pinned through a backup import', async () => {
+    const { service } = build();
+    const count = await service.importBackup([
+      { title: 'T', text: 'b', tags: ['a'], pinned: true, createdAt: 1, updatedAt: 1 },
+    ]);
+    expect(count).toBe(1);
+    const [snippet] = (await service.list()).snippets;
+    expect(snippet?.tags).toEqual(['a']);
+    expect(snippet?.pinned).toBe(true);
+  });
+});

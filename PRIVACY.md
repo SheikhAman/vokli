@@ -19,6 +19,7 @@ The only data VOKLI handles is what you type or select yourself:
 - Snippet titles (optional, up to 80 characters).
 - Snippet text (required, up to 10,000 characters).
 - Timestamps for when each snippet was created and last updated.
+- Optional tags, a pinned flag and a copy count for each snippet. The copy count is a local number used only for the Most used sort. It is never sent anywhere.
 - Images you choose from your device (PNG, JPEG, WebP or GIF, up to 512 KB each). They are stored inside the snippet as base64 text.
 - Text you select on a web page and save through the right-click menu. While the Save dialog is open, that text is held in `chrome.storage.session`, which is cleared when the browser closes. VOKLI receives only the selected text, not the page address, page content, or anything else on the page.
 

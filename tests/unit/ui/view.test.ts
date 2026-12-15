@@ -18,6 +18,8 @@ const hostile: Snippet = {
 function makeActions(): SnippetItemActions {
   return {
     copy: vi.fn(),
+    togglePin: vi.fn(),
+    filterByTag: vi.fn(),
     edit: vi.fn(),
     requestDelete: vi.fn(),
     confirmDelete: vi.fn(),
@@ -56,14 +58,16 @@ describe('renderSnippetItems', () => {
       { pendingDeleteId: null },
       makeActions(),
     );
-    const labels = [...list.querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+    const labels = [...list.querySelectorAll('.snippet-actions button')].map((b) =>
+      b.getAttribute('aria-label'),
+    );
     expect(labels).toEqual(['Copy Sign-off', 'Edit Sign-off', 'Delete Sign-off']);
   });
 
   it('switches to confirm and keep buttons while delete is pending', () => {
     const list = document.createElement('ul');
     renderSnippetItems(list, [hostile], { pendingDeleteId: hostile.id }, makeActions());
-    const texts = [...list.querySelectorAll('button')].map((b) => b.textContent);
+    const texts = [...list.querySelectorAll('.snippet-actions button')].map((b) => b.textContent);
     expect(texts).toEqual(['Confirm delete', 'Keep']);
   });
 
@@ -71,7 +75,9 @@ describe('renderSnippetItems', () => {
     const list = document.createElement('ul');
     const actions = makeActions();
     renderSnippetItems(list, [hostile], { pendingDeleteId: null }, actions);
-    const [copy, edit, remove] = [...list.querySelectorAll('button')];
+    const [copy, edit, remove] = [
+      ...list.querySelectorAll<HTMLButtonElement>('.snippet-actions button'),
+    ];
     copy?.click();
     edit?.click();
     remove?.click();
@@ -89,5 +95,31 @@ describe('renderMessage', () => {
     expect(container.hidden).toBe(false);
     expect(container.textContent).toBe('Could not read');
     expect(container.querySelector('button')).toBe(retry);
+  });
+});
+
+describe('pin and tags', () => {
+  it('shows a pin toggle that reflects state and calls the action', () => {
+    const list = document.createElement('ul');
+    const actions = makeActions();
+    const pinned: Snippet = { ...hostile, title: 'Note', text: 'x', pinned: true };
+    renderSnippetItems(list, [pinned], { pendingDeleteId: null }, actions);
+    const pin = list.querySelector<HTMLButtonElement>('.pin-button');
+    expect(pin?.getAttribute('aria-pressed')).toBe('true');
+    expect(pin?.getAttribute('aria-label')).toBe('Unpin Note');
+    pin?.click();
+    expect(actions.togglePin).toHaveBeenCalledWith(pinned);
+  });
+
+  it('renders tags as plain-text buttons that filter by tag', () => {
+    const list = document.createElement('ul');
+    const actions = makeActions();
+    const tagged: Snippet = { ...hostile, tags: ['<b>work</b>', 'home'] };
+    renderSnippetItems(list, [tagged], { pendingDeleteId: null }, actions);
+    const tags = [...list.querySelectorAll<HTMLButtonElement>('.tag')];
+    expect(tags.map((tag) => tag.textContent)).toEqual(['<b>work</b>', 'home']);
+    expect(list.querySelector('b')).toBeNull();
+    tags[1]?.click();
+    expect(actions.filterByTag).toHaveBeenCalledWith('home');
   });
 });

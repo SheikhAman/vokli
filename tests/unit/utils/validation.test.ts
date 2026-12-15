@@ -13,6 +13,7 @@ describe('validateDraft', () => {
     expect(validateDraft({ title: '  Greeting  ', text: '  Hello there  ' })).toEqual({
       title: 'Greeting',
       text: 'Hello there',
+      tags: [],
     });
   });
 
@@ -126,6 +127,7 @@ describe('image validation', () => {
       title: '',
       text: '',
       image: pngDataUrl,
+      tags: [],
     });
     expect(() => validateDraft({ text: ' ', image: '' })).toThrow(UserError);
   });

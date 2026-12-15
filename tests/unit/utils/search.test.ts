@@ -51,3 +51,24 @@ describe('filterSnippets by kind', () => {
     expect(filterSnippets(mixed, 'alpha', 'all').map((s) => s.id)).toEqual(['t']);
   });
 });
+
+describe('filterSnippets by tag', () => {
+  const tagged: Snippet[] = [
+    { id: 'a', title: 'A', text: 'x', tags: ['Work', 'email'], createdAt: 0, updatedAt: 0 },
+    { id: 'b', title: 'B', text: 'y', tags: ['home'], createdAt: 0, updatedAt: 0 },
+    { id: 'c', title: 'C', text: 'z', createdAt: 0, updatedAt: 0 },
+  ];
+
+  it('matches a tag case-insensitively', () => {
+    expect(filterSnippets(tagged, '', 'all', 'work').map((s) => s.id)).toEqual(['a']);
+  });
+
+  it('combines tag, kind and query', () => {
+    expect(filterSnippets(tagged, 'x', 'text', 'WORK').map((s) => s.id)).toEqual(['a']);
+    expect(filterSnippets(tagged, 'y', 'text', 'work')).toEqual([]);
+  });
+
+  it('shows everything for a null tag', () => {
+    expect(filterSnippets(tagged, '', 'all', null)).toHaveLength(3);
+  });
+});

@@ -25,6 +25,8 @@ export const LIMITS = {
   autoTitleLength: 40,
   maxSnippets: 500,
   maxBackupBytes: 5 * 1024 * 1024,
+  maxTags: 5,
+  tagMaxLength: 24,
   /** Decoded image size limit. chrome.storage.local defaults to 10 MB in total. */
   maxImageBytes: 512 * 1024,
 } as const;

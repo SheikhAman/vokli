@@ -5,6 +5,8 @@ import { getDisplayTitle } from '../utils/validation';
 
 export interface SnippetItemActions {
   readonly copy: (snippet: Snippet) => void;
+  readonly togglePin: (snippet: Snippet) => void;
+  readonly filterByTag: (tag: string) => void;
   readonly edit: (snippet: Snippet) => void;
   readonly requestDelete: (snippet: Snippet) => void;
   readonly confirmDelete: (snippet: Snippet) => void;
@@ -63,11 +65,41 @@ function createSnippetItem(
 ): HTMLLIElement {
   const title = getDisplayTitle(snippet);
   const label = title;
+  const pinButton = createElement(
+    'button',
+    {
+      className: `pin-button${snippet.pinned ? ' is-pinned' : ''}`,
+      attributes: {
+        type: 'button',
+        'aria-pressed': String(snippet.pinned === true),
+        'aria-label': snippet.pinned ? `Unpin ${label}` : `Pin ${label}`,
+        title: snippet.pinned ? 'Unpin' : 'Pin to top',
+      },
+    },
+    [createIcon('pin', 14, snippet.pinned === true)],
+  );
+  pinButton.addEventListener('click', () => actions.togglePin(snippet));
+
   const previewChildren: HTMLElement[] = [
-    createElement('h2', { className: 'snippet-title', text: title }),
+    createElement('div', { className: 'snippet-head' }, [
+      createElement('h2', { className: 'snippet-title', text: title }),
+      pinButton,
+    ]),
   ];
   if (snippet.text && snippet.text !== title) {
     previewChildren.push(createElement('p', { className: 'snippet-preview', text: snippet.text }));
+  }
+  if (snippet.tags && snippet.tags.length > 0) {
+    const tagButtons = snippet.tags.map((tag) => {
+      const button = createElement('button', {
+        className: 'tag',
+        text: tag,
+        attributes: { type: 'button', title: `Show snippets tagged ${tag}` },
+      });
+      button.addEventListener('click', () => actions.filterByTag(tag));
+      return button;
+    });
+    previewChildren.push(createElement('div', { className: 'snippet-tags' }, tagButtons));
   }
   const body = createElement('div', { className: 'snippet-body' }, previewChildren);
   if (snippet.image) {

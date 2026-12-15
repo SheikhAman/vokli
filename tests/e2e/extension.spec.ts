@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   createUserDataDir,
   DIST_DIR,
@@ -260,4 +260,122 @@ test('filter chips show text or image snippets only', async () => {
 
   await popup.click('.chip[data-filter="all"]');
   await expect(popup.locator('.snippet-item')).toHaveCount(2);
+});
+
+async function addSnippet(
+  popup: Page,
+  fields: { title?: string; text: string; tags?: string },
+): Promise<void> {
+  await popup.click('#new-snippet');
+  if (fields.title) {
+    await popup.fill('#snippet-title', fields.title);
+  }
+  await popup.fill('#snippet-text', fields.text);
+  if (fields.tags) {
+    await popup.fill('#snippet-tags', fields.tags);
+  }
+  await popup.click('#save-snippet');
+  await expect(popup.locator('#editor')).toBeHidden();
+}
+
+test('pin keeps a snippet at the top, and sort changes the order of the rest', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Zebra', text: 'z' });
+  await addSnippet(popup, { title: 'Apple', text: 'a' });
+  await addSnippet(popup, { title: 'Mango', text: 'm' });
+  await expect(popup.locator('.snippet-title')).toHaveText(['Mango', 'Apple', 'Zebra']);
+
+  await popup.click('button[aria-label="Pin Zebra"]');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Zebra', 'Mango', 'Apple']);
+
+  await popup.selectOption('#sort-select', 'name');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Zebra', 'Apple', 'Mango']);
+
+  await popup.click('button[aria-label="Unpin Zebra"]');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Apple', 'Mango', 'Zebra']);
+});
+
+test('tags: add, filter by tag select and by clicking a tag, and clear', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await expect(popup.locator('#tag-select')).toBeHidden();
+  await addSnippet(popup, { title: 'Reply', text: 'Thanks', tags: 'Work, email, work' });
+  await addSnippet(popup, { title: 'Grocery', text: 'Milk', tags: 'home' });
+
+  await expect(popup.locator('#tag-select')).toBeVisible();
+  await expect(popup.locator('.snippet-item')).toHaveCount(2);
+  await expect(popup.locator('.snippet-item', { hasText: 'Reply' }).locator('.tag')).toHaveText([
+    'Work',
+    'email',
+  ]);
+
+  await popup.selectOption('#tag-select', 'home');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Grocery']);
+
+  await popup.selectOption('#tag-select', '');
+  await popup.click('.snippet-item:has-text("Reply") .tag:has-text("email")');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Reply']);
+});
+
+test('too many tags are rejected inline', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await popup.click('#new-snippet');
+  await popup.fill('#snippet-text', 'x');
+  await popup.fill('#snippet-tags', 'a,b,c,d,e,f');
+  await popup.click('#save-snippet');
+  await expect(popup.locator('#form-error')).toContainText('at most 5 tags');
+});
+
+test('placeholders: built-ins fill automatically, custom fields ask first', async () => {
+  await session.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Auto', text: 'Year {{year}} on {{date}}' });
+  await addSnippet(popup, { title: 'Greeting', text: 'Hi {{name}}, meet {{ team }} on {{date}}' });
+
+  await popup.click('button[aria-label="Copy Auto"]');
+  await expect(popup.locator('#status')).toContainText('Copied');
+  expect(await popup.evaluate(async () => navigator.clipboard.readText())).toMatch(
+    /^Year \d{4} on \d{4}-\d{2}-\d{2}$/,
+  );
+
+  await popup.click('button[aria-label="Copy Greeting"]');
+  await expect(popup.locator('#fill-panel')).toBeVisible();
+  await expect(popup.locator('#fill-fields label')).toHaveText(['name', 'team']);
+  await popup.locator('#fill-fields input').nth(0).fill('Ana');
+  await popup.locator('#fill-fields input').nth(1).fill('Platform');
+  await popup.click('#fill-copy');
+  await expect(popup.locator('#fill-panel')).toBeHidden();
+  expect(await popup.evaluate(async () => navigator.clipboard.readText())).toMatch(
+    /^Hi Ana, meet Platform on \d{4}-\d{2}-\d{2}$/,
+  );
+});
+
+test('delete can be undone, and copy count drives the most-used sort', async () => {
+  await session.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await addSnippet(popup, { title: 'Rare', text: 'r' });
+  await addSnippet(popup, { title: 'Often', text: 'o' });
+
+  await popup.click('button[aria-label="Delete Often"]');
+  await popup.click('button:has-text("Confirm delete")');
+  await expect(popup.locator('#undo-bar')).toBeVisible();
+  await expect(popup.locator('.snippet-title')).toHaveText(['Rare']);
+  await popup.click('#undo-button');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Often', 'Rare']);
+
+  await popup.click('button[aria-label="Copy Rare"]');
+  await popup.click('button[aria-label="Copy Rare"]');
+  await popup.selectOption('#sort-select', 'used');
+  await expect(popup.locator('.snippet-title')).toHaveText(['Rare', 'Often']);
+});
+
+test('keyboard shortcut to open the popup is declared in the manifest', () => {
+  const manifest = JSON.parse(readFileSync(path.join(DIST_DIR, 'manifest.json'), 'utf8')) as {
+    commands?: Record<string, { suggested_key?: { default?: string } }>;
+  };
+  expect(manifest.commands?.['_execute_action']?.suggested_key?.default).toBe('Alt+Shift+V');
+});
+
+test('search box has focus when the popup opens', async () => {
+  const popup = await openExtensionPage(session, 'popup/index.html');
+  await expect(popup.locator('#search')).toBeFocused();
 });

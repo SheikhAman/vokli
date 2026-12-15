@@ -6,16 +6,21 @@ VOKLI is a lightweight browser extension for saving and copying reusable text: c
 
 VOKLI is built with TypeScript and Manifest V3. It requests only the `storage` and `contextMenus` permissions, has no host permissions, makes no network requests, and contains no analytics.
 
-> **Status:** 0.1.0 pre-release. Tested with automated unit and end-to-end tests in Chromium. Not yet published to any browser store.
+> **Status:** 0.2.0 pre-release. Tested with automated unit and end-to-end tests in Chromium. Not yet published to any browser store.
 
 ## Features
 
 - **Save snippets** from the toolbar popup, with an optional title.
-- **Search** titles and text instantly, case-insensitively.
+- **Search** titles and text instantly, case-insensitively. Filter by All, Text or Images, and by tag.
 - **Copy** any snippet to the clipboard with one click.
+- **Placeholders:** `{{date}}`, `{{time}}`, `{{datetime}}`, `{{weekday}}` and `{{year}}` fill in automatically. Any other `{{name}}` asks you for a value before copying.
+- **Pin and tag:** pinned snippets stay on top. Add up to five tags per snippet. Sort by Recent, A–Z or Most used.
+- **Undo** a delete for eight seconds.
+- **Keyboard shortcut:** Alt+Shift+V opens VOKLI. Change it at `chrome://extensions/shortcuts`.
+- **Dark theme** follows your system setting.
 - **Images:** attach a PNG, JPEG, WebP or GIF (512 KB max) to a snippet. Copy it back as an image.
 - **Edit and delete** snippets. Deletion asks for confirmation.
-- **Save from any page:** select text, right-click, choose _Save selection to VOKLI_.
+- **Save from any page:** select text, right-click, choose _Save selection to VOKLI_, and optionally name it in the Save dialog. Right-click an image and choose _Save image to VOKLI_ (works when the site allows cross-origin access to the image).
 - **Back up and restore:** export all snippets to JSON, import them again later. Imports are validated in full before anything is written.
 - **Delete all data** from Options with a typed confirmation.
 

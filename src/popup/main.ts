@@ -7,11 +7,15 @@ import { createElement, getElement } from '../utils/dom';
 import { createIcon } from '../utils/icons';
 import { describeError } from '../utils/errors';
 import { getDisplayTitle } from '../utils/validation';
+import { sortSnippets, type SnippetSort } from '../utils/sort';
+import { collectTags } from '../utils/tags';
+import { applyTemplate, findCustomFields } from '../utils/template';
 import { dataUrlToPngBlob, readImageFile } from './image';
 import { filterSnippets, type SnippetKindFilter } from '../utils/search';
 import { hideMessage, renderEmptyState, renderMessage, renderSnippetItems } from './view';
 
 const COPIED_FEEDBACK_MS = 1500;
+const UNDO_WINDOW_MS = 8000;
 
 const service = new SnippetService(new SnippetRepository(createChromeLocalStorage()));
 
@@ -23,6 +27,16 @@ const elements = {
   titleInput: getElement('snippet-title', HTMLInputElement),
   textInput: getElement('snippet-text', HTMLTextAreaElement),
   textCounter: getElement('text-counter', HTMLParagraphElement),
+  tagsInput: getElement('snippet-tags', HTMLInputElement),
+  tagSelect: getElement('tag-select', HTMLSelectElement),
+  sortSelect: getElement('sort-select', HTMLSelectElement),
+  fillPanel: getElement('fill-panel', HTMLElement),
+  fillForm: getElement('fill-form', HTMLFormElement),
+  fillFields: getElement('fill-fields', HTMLDivElement),
+  fillCancel: getElement('fill-cancel', HTMLButtonElement),
+  undoBar: getElement('undo-bar', HTMLDivElement),
+  undoText: getElement('undo-text', HTMLSpanElement),
+  undoButton: getElement('undo-button', HTMLButtonElement),
   imageInput: getElement('snippet-image', HTMLInputElement),
   imagePreview: getElement('image-preview', HTMLImageElement),
   removeImageButton: getElement('remove-image', HTMLButtonElement),
@@ -40,7 +54,10 @@ interface PopupState {
   unreadableCount: number;
   query: string;
   kind: SnippetKindFilter;
+  sort: SnippetSort;
+  tag: string | null;
   editingId: string | null;
+  fillingSnippet: Snippet | null;
   pendingDeleteId: string | null;
   loaded: boolean;
   loadError: string | null;
@@ -51,13 +68,18 @@ const state: PopupState = {
   unreadableCount: 0,
   query: '',
   kind: 'all',
+  sort: 'recent',
+  tag: null,
   editingId: null,
+  fillingSnippet: null,
   pendingDeleteId: null,
   loaded: false,
   loadError: null,
 };
 
 let statusTimer: number | undefined;
+let undoTimer: number | undefined;
+let lastDeleted: Snippet | null = null;
 
 /** Image state for the open editor: a newly chosen image, or a request to drop the saved one. */
 const imageDraft: { dataUrl: string | null; remove: boolean } = { dataUrl: null, remove: false };
@@ -81,7 +103,25 @@ async function loadSnippets(): Promise<void> {
 
 function render(): void {
   renderNotice();
+  renderTagSelect();
   renderList();
+}
+
+function renderTagSelect(): void {
+  const tags = collectTags(state.snippets);
+  if (
+    state.tag !== null &&
+    !tags.some((tag) => tag.toLocaleLowerCase() === state.tag?.toLocaleLowerCase())
+  ) {
+    state.tag = null;
+  }
+  const options = [
+    createElement('option', { text: 'All tags', attributes: { value: '' } }),
+    ...tags.map((tag) => createElement('option', { text: tag, attributes: { value: tag } })),
+  ];
+  elements.tagSelect.replaceChildren(...options);
+  elements.tagSelect.value = state.tag ?? '';
+  elements.tagSelect.hidden = tags.length === 0;
 }
 
 function renderNotice(): void {
@@ -133,7 +173,10 @@ function renderList(): void {
     return;
   }
 
-  const visible = filterSnippets(state.snippets, state.query, state.kind);
+  const visible = sortSnippets(
+    filterSnippets(state.snippets, state.query, state.kind, state.tag),
+    state.sort,
+  );
   if (visible.length === 0) {
     elements.list.replaceChildren();
     renderMessage(elements.stateMessage, emptyFilterMessage());
@@ -143,6 +186,11 @@ function renderList(): void {
   hideMessage(elements.stateMessage);
   renderSnippetItems(elements.list, visible, state, {
     copy: (snippet) => void copySnippet(snippet),
+    togglePin: (snippet) => void togglePin(snippet),
+    filterByTag: (tag) => {
+      state.tag = tag;
+      render();
+    },
     edit: (snippet) => openEditor(snippet),
     requestDelete: (snippet) => {
       state.pendingDeleteId = snippet.id;
@@ -161,6 +209,9 @@ function emptyFilterMessage(): string {
   if (query !== '') {
     return `No ${state.kind === 'all' ? '' : `${state.kind} `}snippets match “${query}”.`;
   }
+  if (state.tag !== null) {
+    return `No snippets tagged “${state.tag}” here.`;
+  }
   if (state.kind === 'image') {
     return 'No image snippets yet. Right-click an image on a page and choose “Save image to VOKLI”.';
   }
@@ -172,6 +223,8 @@ function openEditor(snippet: Snippet | null): void {
   elements.editorHeading.textContent = snippet ? 'Edit snippet' : 'New snippet';
   elements.titleInput.value = snippet?.title ?? '';
   elements.textInput.value = snippet?.text ?? '';
+  elements.tagsInput.value = (snippet?.tags ?? []).join(', ');
+  closeFillPanel();
   imageDraft.dataUrl = null;
   imageDraft.remove = false;
   renderImageControls(snippet?.image ?? null);
@@ -231,6 +284,7 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
   const input = {
     title: elements.titleInput.value,
     text: elements.textInput.value,
+    tags: elements.tagsInput.value,
     image: imageDraft.dataUrl ?? undefined,
     removeImage: imageDraft.remove,
   };
@@ -258,37 +312,127 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
   }
 }
 
+/** Copies a snippet. Custom {{fields}} open the fill-in panel first; built-ins fill automatically. */
 async function copySnippet(snippet: Snippet): Promise<void> {
+  const fields = findCustomFields(snippet.text);
+  if (fields.length > 0) {
+    openFillPanel(snippet, fields);
+    return;
+  }
+  await performCopy(snippet, {});
+}
+
+async function performCopy(snippet: Snippet, values: Record<string, string>): Promise<void> {
+  const text = applyTemplate(snippet.text, values);
   try {
     if (snippet.image) {
-      await copyImage(snippet);
+      await copyImage(snippet.image, text);
     } else {
-      await navigator.clipboard.writeText(snippet.text);
+      await navigator.clipboard.writeText(text);
     }
     setStatus(`Copied “${getDisplayTitle(snippet)}”.`, COPIED_FEEDBACK_MS);
   } catch (error) {
     console.error('VOKLI: clipboard write failed', error);
     setStatus('Could not copy. Select the text in Edit and copy it manually.', 4000, true);
+    return;
   }
+  service.recordCopy(snippet.id).catch((error: unknown) => {
+    console.error('VOKLI: could not record copy', error);
+  });
 }
 
-async function copyImage(snippet: Snippet): Promise<void> {
-  const items: Record<string, Blob> = { 'image/png': await dataUrlToPngBlob(snippet.image ?? '') };
-  if (snippet.text) {
-    items['text/plain'] = new Blob([snippet.text], { type: 'text/plain' });
+async function copyImage(image: string, text: string): Promise<void> {
+  const items: Record<string, Blob> = { 'image/png': await dataUrlToPngBlob(image) };
+  if (text) {
+    items['text/plain'] = new Blob([text], { type: 'text/plain' });
   }
   await navigator.clipboard.write([new ClipboardItem(items)]);
+}
+
+function openFillPanel(snippet: Snippet, fields: readonly string[]): void {
+  state.fillingSnippet = snippet;
+  const rows = fields.map((field, index) => {
+    const id = `fill-field-${String(index)}`;
+    const input = createElement('input', {
+      attributes: { id, type: 'text', 'data-field': field, autocomplete: 'off' },
+    });
+    return createElement('div', { className: 'field' }, [
+      createElement('label', { text: field, attributes: { for: id } }),
+      input,
+    ]);
+  });
+  elements.fillFields.replaceChildren(...rows);
+  elements.fillPanel.hidden = false;
+  elements.fillFields.querySelector('input')?.focus();
+}
+
+function closeFillPanel(): void {
+  state.fillingSnippet = null;
+  elements.fillFields.replaceChildren();
+  elements.fillPanel.hidden = true;
+}
+
+async function submitFillPanel(event: SubmitEvent): Promise<void> {
+  event.preventDefault();
+  const snippet = state.fillingSnippet;
+  if (!snippet) {
+    return;
+  }
+  const values: Record<string, string> = {};
+  for (const input of elements.fillFields.querySelectorAll('input')) {
+    values[input.dataset['field'] ?? ''] = input.value;
+  }
+  closeFillPanel();
+  await performCopy(snippet, values);
+}
+
+async function togglePin(snippet: Snippet): Promise<void> {
+  try {
+    await service.setPinned(snippet.id, snippet.pinned !== true);
+    await loadSnippets();
+  } catch (error) {
+    setStatus(describeError(error, 'Could not update the pin. Try again.'), 4000, true);
+  }
 }
 
 async function deleteSnippet(snippet: Snippet): Promise<void> {
   state.pendingDeleteId = null;
   try {
     await service.remove(snippet.id);
-    setStatus(`Deleted “${getDisplayTitle(snippet)}”.`);
+    showUndo(snippet);
     await loadSnippets();
   } catch (error) {
     setStatus(describeError(error, 'Could not delete. Try again.'), 4000, true);
     render();
+  }
+}
+
+function showUndo(snippet: Snippet): void {
+  lastDeleted = snippet;
+  elements.undoText.textContent = `Deleted “${getDisplayTitle(snippet)}”.`;
+  elements.undoBar.hidden = false;
+  window.clearTimeout(undoTimer);
+  undoTimer = window.setTimeout(hideUndo, UNDO_WINDOW_MS);
+}
+
+function hideUndo(): void {
+  lastDeleted = null;
+  elements.undoBar.hidden = true;
+  window.clearTimeout(undoTimer);
+}
+
+async function undoDelete(): Promise<void> {
+  const snippet = lastDeleted;
+  if (!snippet) {
+    return;
+  }
+  hideUndo();
+  try {
+    await service.restore(snippet);
+    setStatus(`Restored “${getDisplayTitle(snippet)}”.`);
+    await loadSnippets();
+  } catch (error) {
+    setStatus(describeError(error, 'Could not restore. Try again.'), 4000, true);
   }
 }
 
@@ -328,6 +472,20 @@ function init(): void {
       elements.form.requestSubmit();
     }
   });
+  elements.undoButton.addEventListener('click', () => void undoDelete());
+  elements.fillForm.addEventListener('submit', (event) => void submitFillPanel(event));
+  elements.fillCancel.addEventListener('click', closeFillPanel);
+  elements.sortSelect.addEventListener('change', () => {
+    const sort = elements.sortSelect.value;
+    if (sort === 'recent' || sort === 'name' || sort === 'used') {
+      state.sort = sort;
+      renderList();
+    }
+  });
+  elements.tagSelect.addEventListener('change', () => {
+    state.tag = elements.tagSelect.value === '' ? null : elements.tagSelect.value;
+    renderList();
+  });
   elements.imageInput.addEventListener('change', () => void chooseImage());
   elements.removeImageButton.addEventListener('click', removeImage);
   for (const chip of document.querySelectorAll<HTMLButtonElement>('.chip[data-filter]')) {
@@ -360,6 +518,7 @@ function init(): void {
   });
 
   void loadSnippets();
+  elements.search.focus();
 }
 
 init();

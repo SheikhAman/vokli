@@ -13,6 +13,8 @@ export function serializeBackup(snippets: readonly Snippet[], exportedAt: Date):
       title: snippet.title,
       text: snippet.text,
       ...(snippet.image ? { image: snippet.image } : {}),
+      ...(snippet.tags && snippet.tags.length > 0 ? { tags: snippet.tags } : {}),
+      ...(snippet.pinned ? { pinned: true } : {}),
       createdAt: snippet.createdAt,
       updatedAt: snippet.updatedAt,
     })),

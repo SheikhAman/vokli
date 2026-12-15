@@ -30,6 +30,16 @@
             <label for="snippet-text">Text</label>
             <textarea id="snippet-text" name="text" rows="5" maxlength="10000" required></textarea>
             <p class="counter" id="text-counter" aria-live="polite"></p>
+            <p class="hint">
+              Tip: <code>{{date}}</code> <code>{{time}}</code> fill in automatically when copied.
+              <code>{{name}}</code> asks you first.
+            </p>
+          </div>
+          <div class="field">
+            <label for="snippet-tags"
+              >Tags <span class="hint">(optional, comma separated)</span></label
+            >
+            <input id="snippet-tags" name="tags" type="text" maxlength="160" autocomplete="off" />
           </div>
           <div class="field">
             <span class="field-label">Image <span class="hint">(optional, 512 KB max)</span></span>
@@ -72,7 +82,35 @@
         </button>
       </div>
 
+      <div class="list-controls">
+        <label class="visually-hidden" for="tag-select">Filter by tag</label>
+        <select id="tag-select" hidden>
+          <option value="">All tags</option>
+        </select>
+        <label class="visually-hidden" for="sort-select">Sort snippets</label>
+        <select id="sort-select">
+          <option value="recent">Recent</option>
+          <option value="name">A–Z</option>
+          <option value="used">Most used</option>
+        </select>
+      </div>
+
+      <section id="fill-panel" class="panel fill-panel" aria-labelledby="fill-heading" hidden>
+        <h2 id="fill-heading" class="panel-heading">Fill in</h2>
+        <form id="fill-form" novalidate>
+          <div id="fill-fields"></div>
+          <div class="form-actions">
+            <button type="button" id="fill-cancel" class="button">Cancel</button>
+            <button type="submit" id="fill-copy" class="button button-primary">Copy</button>
+          </div>
+        </form>
+      </section>
+
       <p id="status" class="status" role="status" aria-live="polite"></p>
+      <div id="undo-bar" class="undo-bar" role="status" hidden>
+        <span id="undo-text"></span>
+        <button type="button" id="undo-button" class="button button-small">Undo</button>
+      </div>
       <p id="notice" class="notice" role="alert" hidden></p>
       <ul id="snippet-list" class="snippet-list" aria-label="Saved snippets"></ul>
       <div id="state-message" class="state-message" hidden></div>

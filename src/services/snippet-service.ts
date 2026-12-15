@@ -3,7 +3,7 @@ import type { SnippetRepository } from '../storage/snippet-repository';
 import type { BackupSnippet, Snippet } from '../types/snippet';
 import { UserError } from '../utils/errors';
 import { createId } from '../utils/ids';
-import { validateDraft } from '../utils/validation';
+import { isSnippet, validateDraft } from '../utils/validation';
 
 export interface SnippetListing {
   readonly snippets: Snippet[];
@@ -33,7 +33,12 @@ export class SnippetService {
     return { snippets: sortByRecentUpdate(snippets), unreadableCount };
   }
 
-  async add(input: { title?: unknown; text?: unknown; image?: unknown }): Promise<Snippet> {
+  async add(input: {
+    title?: unknown;
+    text?: unknown;
+    image?: unknown;
+    tags?: unknown;
+  }): Promise<Snippet> {
     const draft = validateDraft(input);
     const { snippets } = await this.repository.loadAll();
     if (snippets.length >= LIMITS.maxSnippets) {
@@ -47,6 +52,7 @@ export class SnippetService {
       title: draft.title,
       text: draft.text,
       ...(draft.image ? { image: draft.image } : {}),
+      ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -59,7 +65,13 @@ export class SnippetService {
    */
   async update(
     id: string,
-    input: { title?: unknown; text?: unknown; image?: unknown; removeImage?: boolean },
+    input: {
+      title?: unknown;
+      text?: unknown;
+      image?: unknown;
+      removeImage?: boolean;
+      tags?: unknown;
+    },
   ): Promise<Snippet> {
     const { snippets } = await this.repository.loadAll();
     const existing = snippets.find((snippet) => snippet.id === id);
@@ -68,12 +80,20 @@ export class SnippetService {
     }
     const image =
       input.removeImage === true ? undefined : (input.image ?? existing.image ?? undefined);
-    const draft = validateDraft({ title: input.title, text: input.text, image });
+    const draft = validateDraft({
+      title: input.title,
+      text: input.text,
+      image,
+      tags: input.tags === undefined ? (existing.tags ?? []) : input.tags,
+    });
     const updated: Snippet = {
       id: existing.id,
       title: draft.title,
       text: draft.text,
       ...(draft.image ? { image: draft.image } : {}),
+      ...(draft.tags.length > 0 ? { tags: draft.tags } : {}),
+      ...(existing.pinned ? { pinned: true } : {}),
+      ...(existing.useCount ? { useCount: existing.useCount } : {}),
       createdAt: existing.createdAt,
       updatedAt: this.now(),
     };
@@ -83,6 +103,55 @@ export class SnippetService {
 
   async remove(id: string): Promise<void> {
     await this.persist(() => this.repository.remove(id));
+  }
+
+  /** Pins or unpins a snippet. Pinning does not change the last-updated time. */
+  async setPinned(id: string, pinned: boolean): Promise<Snippet> {
+    const existing = await this.requireSnippet(id);
+    const updated: Snippet = {
+      id: existing.id,
+      title: existing.title,
+      text: existing.text,
+      ...(existing.image ? { image: existing.image } : {}),
+      ...(existing.tags ? { tags: existing.tags } : {}),
+      ...(pinned ? { pinned: true } : {}),
+      ...(existing.useCount ? { useCount: existing.useCount } : {}),
+      createdAt: existing.createdAt,
+      updatedAt: existing.updatedAt,
+    };
+    await this.persist(() => this.repository.put(updated));
+    return updated;
+  }
+
+  /** Counts a copy. Used for the "Most used" sort; does not change the last-updated time. */
+  async recordCopy(id: string): Promise<void> {
+    const existing = await this.requireSnippet(id);
+    const updated: Snippet = { ...existing, useCount: (existing.useCount ?? 0) + 1 };
+    await this.persist(() => this.repository.put(updated));
+  }
+
+  /** Puts back a snippet that was just deleted (undo). */
+  async restore(snippet: Snippet): Promise<void> {
+    if (!isSnippet(snippet)) {
+      throw new UserError('This snippet cannot be restored.');
+    }
+    const { snippets } = await this.repository.loadAll();
+    if (snippets.some((existing) => existing.id === snippet.id)) {
+      return;
+    }
+    if (snippets.length >= LIMITS.maxSnippets) {
+      throw new UserError(`You can save up to ${LIMITS.maxSnippets} snippets.`);
+    }
+    await this.persist(() => this.repository.put(snippet));
+  }
+
+  private async requireSnippet(id: string): Promise<Snippet> {
+    const { snippets } = await this.repository.loadAll();
+    const existing = snippets.find((snippet) => snippet.id === id);
+    if (!existing) {
+      throw new UserError('This snippet no longer exists. It may have been deleted.');
+    }
+    return existing;
   }
 
   /** Saves text selected on a web page. Rejects non-string or empty selections. */
@@ -110,6 +179,8 @@ export class SnippetService {
       title: entry.title,
       text: entry.text,
       ...(entry.image ? { image: entry.image } : {}),
+      ...(entry.tags && entry.tags.length > 0 ? { tags: entry.tags } : {}),
+      ...(entry.pinned ? { pinned: true } : {}),
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     }));

@@ -29,6 +29,19 @@ const ICONS = {
     { tag: 'circle', attributes: { cx: '9', cy: '9', r: '2' } },
     { tag: 'path', attributes: { d: 'M21 15l-5-5L5 21' } },
   ],
+  pin: [
+    { tag: 'path', attributes: { d: 'M12 17v5' } },
+    {
+      tag: 'path',
+      attributes: {
+        d: 'M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V17h14v-1.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+      },
+    },
+  ],
+  undo: [
+    { tag: 'path', attributes: { d: 'M3 7v6h6' } },
+    { tag: 'path', attributes: { d: 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13' } },
+  ],
   search: [
     { tag: 'circle', attributes: { cx: '11', cy: '11', r: '7' } },
     { tag: 'path', attributes: { d: 'M21 21l-4.3-4.3' } },
@@ -37,13 +50,13 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export function createIcon(name: IconName, size = 16): SVGSVGElement {
+export function createIcon(name: IconName, size = 16, filled = false): SVGSVGElement {
   const svg = document.createElementNS(SVG_NAMESPACE, 'svg');
   const attributes: Record<string, string> = {
     viewBox: '0 0 24 24',
     width: String(size),
     height: String(size),
-    fill: 'none',
+    fill: filled ? 'currentColor' : 'none',
     stroke: 'currentColor',
     'stroke-width': '2',
     'stroke-linecap': 'round',

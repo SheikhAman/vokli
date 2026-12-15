@@ -1,6 +1,7 @@
 import { IMAGE_MIME_TYPES, LIMITS } from '../config/constants';
 import type { BackupSnippet, Snippet, SnippetDraft } from '../types/snippet';
 import { UserError } from './errors';
+import { normalizeTags } from './tags';
 
 type Dictionary = Record<string, unknown>;
 
@@ -10,6 +11,10 @@ const DATA_URL_PATTERN = new RegExp(
 
 function isDictionary(value: unknown): value is Dictionary {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
 function isFiniteTimestamp(value: unknown): value is number {
@@ -51,6 +56,7 @@ export function validateDraft(input: {
   title?: unknown;
   text?: unknown;
   image?: unknown;
+  tags?: unknown;
 }): SnippetDraft {
   const rawText = typeof input.text === 'string' ? input.text : '';
   const text = rawText.trim();
@@ -70,7 +76,10 @@ export function validateDraft(input: {
     throw new UserError(`Title must be ${LIMITS.titleMaxLength} characters or fewer.`);
   }
 
-  return image === undefined ? { title: rawTitle, text } : { title: rawTitle, text, image };
+  const tags = normalizeTags(input.tags);
+  return image === undefined
+    ? { title: rawTitle, text, tags }
+    : { title: rawTitle, text, image, tags };
 }
 
 /** Title shown for a snippet: the saved title, else the first line of text, else a generic label. */
@@ -99,6 +108,9 @@ export function isSnippet(value: unknown): value is Snippet {
     typeof value['title'] === 'string' &&
     typeof value['text'] === 'string' &&
     (value['image'] === undefined || typeof value['image'] === 'string') &&
+    (value['tags'] === undefined || isStringArray(value['tags'])) &&
+    (value['pinned'] === undefined || typeof value['pinned'] === 'boolean') &&
+    (value['useCount'] === undefined || isFiniteTimestamp(value['useCount'])) &&
     isFiniteTimestamp(value['createdAt']) &&
     isFiniteTimestamp(value['updatedAt'])
   );
@@ -131,13 +143,22 @@ export function parseBackupSnippet(value: unknown): BackupSnippet | null {
     return null;
   }
 
-  const entry: BackupSnippet = {
+  let tags: string[];
+  try {
+    tags = normalizeTags(value['tags'] ?? []);
+  } catch {
+    return null;
+  }
+
+  return {
     title,
     text,
+    ...(image === undefined ? {} : { image }),
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(value['pinned'] === true ? { pinned: true } : {}),
     createdAt: value['createdAt'],
     updatedAt: value['updatedAt'],
   };
-  return image === undefined ? entry : { ...entry, image };
 }
 
 export function isDictionaryValue(value: unknown): value is Dictionary {
