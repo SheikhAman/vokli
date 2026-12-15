@@ -31,6 +31,22 @@
             <textarea id="snippet-text" name="text" rows="5" maxlength="10000" required></textarea>
             <p class="counter" id="text-counter" aria-live="polite"></p>
           </div>
+          <div class="field">
+            <span class="field-label">Image <span class="hint">(optional, 512 KB max)</span></span>
+            <div class="image-picker">
+              <label class="button" for="snippet-image">Choose image…</label>
+              <input
+                id="snippet-image"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                hidden
+              />
+              <button type="button" id="remove-image" class="button button-ghost" hidden>
+                Remove image
+              </button>
+            </div>
+            <img id="image-preview" class="image-preview" alt="Selected image" hidden />
+          </div>
           <p class="form-error" id="form-error" role="alert" hidden></p>
           <div class="form-actions">
             <button type="button" id="cancel-edit" class="button">Cancel</button>

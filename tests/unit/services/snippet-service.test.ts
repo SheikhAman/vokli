@@ -141,3 +141,33 @@ describe('SnippetService', () => {
     await expect(service.list()).rejects.toThrow('unknown format');
   });
 });
+
+describe('SnippetService images', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+
+  it('stores an image-only snippet and keeps the image on text edits', async () => {
+    const storage = new MemoryStorage();
+    const service = new SnippetService(new SnippetRepository(storage), {
+      now: () => 1,
+      createId: () => 'img-1',
+    });
+    const added = await service.add({ image: png });
+    expect(added.image).toBe(png);
+
+    const edited = await service.update('img-1', { text: 'caption' });
+    expect(edited.image).toBe(png);
+    expect(edited.text).toBe('caption');
+  });
+
+  it('removes the image only when asked, and then requires text', async () => {
+    const service = new SnippetService(new SnippetRepository(new MemoryStorage()), {
+      createId: () => 'img-2',
+    });
+    await service.add({ text: 'base', image: 'data:image/gif;base64,R0lGODlhAQABAA==' });
+    const cleared = await service.update('img-2', { text: 'base', removeImage: true });
+    expect(cleared).not.toHaveProperty('image');
+    await expect(service.update('img-2', { text: '', removeImage: true })).rejects.toThrow(
+      'Enter some text or add an image',
+    );
+  });
+});

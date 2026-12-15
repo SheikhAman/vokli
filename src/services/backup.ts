@@ -12,6 +12,7 @@ export function serializeBackup(snippets: readonly Snippet[], exportedAt: Date):
     snippets: snippets.map<BackupSnippet>((snippet) => ({
       title: snippet.title,
       text: snippet.text,
+      ...(snippet.image ? { image: snippet.image } : {}),
       createdAt: snippet.createdAt,
       updatedAt: snippet.updatedAt,
     })),

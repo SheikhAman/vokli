@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.2.0] - unreleased
+
+### Added
+
+- Optional image per snippet (PNG, JPEG, WebP or GIF, 512 KB maximum). Image-only snippets are allowed.
+- Copy an image snippet to the clipboard as PNG; text is included when present.
+
+### Changed
+
+- Titles are stored as entered. A blank title shows the first line of text, and the duplicate preview is hidden.
 
 ## [0.1.0] - 2026-12-15
 

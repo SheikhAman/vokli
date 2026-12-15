@@ -82,7 +82,7 @@ test('invalid input is rejected inline and nothing is saved', async () => {
   await popup.click('#new-snippet');
   await popup.fill('#snippet-text', '   ');
   await popup.click('#save-snippet');
-  await expect(popup.locator('#form-error')).toHaveText('Enter some text to save.');
+  await expect(popup.locator('#form-error')).toHaveText('Enter some text or add an image to save.');
   await popup.click('#cancel-edit');
   await expect(popup.locator('#snippet-list li')).toHaveCount(0);
 });
@@ -149,4 +149,50 @@ test('options: export downloads a backup, import restores it, clear requires con
   await expect(options.locator('#clear-button')).toBeEnabled();
   await options.click('#clear-button');
   await expect(options.locator('#summary')).toHaveText('0 snippets saved on this device.');
+});
+
+const ONE_PIXEL_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test('image snippets: attach, preview, copy as image, remove, and reject oversized files', async () => {
+  await session.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const popup = await openExtensionPage(session, 'popup/index.html');
+
+  await popup.click('#new-snippet');
+  await popup.setInputFiles('#snippet-image', {
+    name: 'dot.png',
+    mimeType: 'image/png',
+    buffer: ONE_PIXEL_PNG,
+  });
+  await expect(popup.locator('#image-preview')).toBeVisible();
+  await popup.click('#save-snippet');
+  await expect(popup.locator('.snippet-thumb')).toHaveCount(1);
+  await expect(popup.locator('.snippet-title').first()).toHaveText('Image');
+
+  await popup.click('button[aria-label="Copy Image"]');
+  await expect(popup.locator('#status')).toContainText('Copied');
+  const copied = await popup.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    return item?.types ?? [];
+  });
+  expect(copied).toContain('image/png');
+
+  await popup.click('button[aria-label="Edit Image"]');
+  await popup.click('#remove-image');
+  await expect(popup.locator('#image-preview')).toBeHidden();
+  await popup.fill('#snippet-text', 'Now text only');
+  await popup.click('#save-snippet');
+  await expect(popup.locator('.snippet-thumb')).toHaveCount(0);
+  await expect(popup.locator('.snippet-title').first()).toHaveText('Now text only');
+
+  await popup.click('#new-snippet');
+  await popup.setInputFiles('#snippet-image', {
+    name: 'large.png',
+    mimeType: 'image/png',
+    buffer: Buffer.alloc(600 * 1024, 1),
+  });
+  await expect(popup.locator('#form-error')).toContainText('512 KB');
+  await expect(popup.locator('#image-preview')).toBeHidden();
 });

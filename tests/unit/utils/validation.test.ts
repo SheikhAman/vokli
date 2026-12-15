@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LIMITS } from '../../../src/config/constants';
 import { UserError } from '../../../src/utils/errors';
-import { deriveTitle, parseBackupSnippet, validateDraft } from '../../../src/utils/validation';
+import {
+  deriveTitle,
+  imageDataUrlSize,
+  parseBackupSnippet,
+  validateDraft,
+} from '../../../src/utils/validation';
 
 describe('validateDraft', () => {
   it('trims text and keeps an explicit title', () => {
@@ -17,7 +22,9 @@ describe('validateDraft', () => {
 
   it('rejects empty and whitespace-only text', () => {
     expect(() => validateDraft({ title: 'x', text: '' })).toThrow(UserError);
-    expect(() => validateDraft({ title: 'x', text: ' \n\t ' })).toThrow('Enter some text to save.');
+    expect(() => validateDraft({ title: 'x', text: ' \n\t ' })).toThrow(
+      'Enter some text or add an image to save.',
+    );
   });
 
   it('rejects non-string text instead of coercing it', () => {
@@ -81,5 +88,45 @@ describe('parseBackupSnippet', () => {
 
   it('keeps a blank title blank', () => {
     expect(parseBackupSnippet({ ...valid, title: '  ' })?.title).toBe('');
+  });
+});
+
+describe('image validation', () => {
+  const pngDataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+
+  it('computes the decoded size of a base64 data URL', () => {
+    expect(imageDataUrlSize(pngDataUrl)).toBe(8);
+    expect(imageDataUrlSize('data:image/gif;base64,R0lGODlhAQABAA==')).toBe(10);
+  });
+
+  it('accepts supported image types and rejects others', () => {
+    expect(validateDraft({ text: 'x', image: pngDataUrl }).image).toBe(pngDataUrl);
+    expect(() => validateDraft({ text: 'x', image: 'data:image/svg+xml;base64,PHN2Zz4=' })).toThrow(
+      'not a supported image',
+    );
+    expect(() => validateDraft({ text: 'x', image: 'https://example.com/a.png' })).toThrow(
+      UserError,
+    );
+  });
+
+  it('rejects malformed base64', () => {
+    expect(imageDataUrlSize('data:image/png;base64,abc')).toBeNull();
+    expect(() => validateDraft({ text: 'x', image: 'data:image/png;base64,ab"><script>' })).toThrow(
+      UserError,
+    );
+  });
+
+  it('rejects images over the size limit', () => {
+    const big = `data:image/png;base64,${'A'.repeat(Math.ceil(LIMITS.maxImageBytes / 3) * 4 + 4)}`;
+    expect(() => validateDraft({ text: 'x', image: big })).toThrow('Images must be 512 KB');
+  });
+
+  it('allows an image-only snippet and rejects an empty one', () => {
+    expect(validateDraft({ image: pngDataUrl })).toEqual({
+      title: '',
+      text: '',
+      image: pngDataUrl,
+    });
+    expect(() => validateDraft({ text: ' ', image: '' })).toThrow(UserError);
   });
 });

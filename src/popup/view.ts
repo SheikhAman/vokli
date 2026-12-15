@@ -48,10 +48,17 @@ function createSnippetItem(
   const previewChildren: HTMLElement[] = [
     createElement('h2', { className: 'snippet-title', text: title }),
   ];
-  if (snippet.text !== title) {
+  if (snippet.text && snippet.text !== title) {
     previewChildren.push(createElement('p', { className: 'snippet-preview', text: snippet.text }));
   }
   const body = createElement('div', { className: 'snippet-body' }, previewChildren);
+  if (snippet.image) {
+    const thumbnail = createElement('img', {
+      className: 'snippet-thumb',
+      attributes: { src: snippet.image, alt: '' },
+    });
+    body.prepend(thumbnail);
+  }
 
   const isConfirming = state.pendingDeleteId === snippet.id;
   const buttons = isConfirming

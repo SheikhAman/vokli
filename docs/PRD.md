@@ -41,6 +41,8 @@ Users need a small, local place to keep reusable text and copy it in one click, 
 
 ## 5. Non-goals
 
+Added after v0.1 planning: optional image per snippet (512 KB limit, stored locally). Page asset download is a non-goal: it needs page access and conflicts with the no-host-access design.
+
 - No accounts, sign-in, cloud sync or backend of any kind.
 - No analytics, telemetry, crash reporting or remote configuration.
 - No text expansion (typing shortcuts that replace text in pages). That requires reading keystrokes on pages and therefore broad host permissions. Out of scope for the MVP and for the foreseeable roadmap unless it can be done with `activeTab` only.

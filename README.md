@@ -13,6 +13,7 @@ VOKLI is built with TypeScript and Manifest V3. It requests only the `storage` a
 - **Save snippets** from the toolbar popup, with an optional title.
 - **Search** titles and text instantly, case-insensitively.
 - **Copy** any snippet to the clipboard with one click.
+- **Images:** attach a PNG, JPEG, WebP or GIF (512 KB max) to a snippet. Copy it back as an image.
 - **Edit and delete** snippets. Deletion asks for confirmation.
 - **Save from any page:** select text, right-click, choose _Save selection to VOKLI_.
 - **Back up and restore:** export all snippets to JSON, import them again later. Imports are validated in full before anything is written.

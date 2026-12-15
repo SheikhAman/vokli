@@ -6,6 +6,7 @@ import type { Snippet } from '../types/snippet';
 import { createElement, getElement } from '../utils/dom';
 import { describeError } from '../utils/errors';
 import { getDisplayTitle } from '../utils/validation';
+import { dataUrlToPngBlob, readImageFile } from './image';
 import { filterSnippets } from '../utils/search';
 import { hideMessage, renderMessage, renderSnippetItems } from './view';
 
@@ -21,6 +22,9 @@ const elements = {
   titleInput: getElement('snippet-title', HTMLInputElement),
   textInput: getElement('snippet-text', HTMLTextAreaElement),
   textCounter: getElement('text-counter', HTMLParagraphElement),
+  imageInput: getElement('snippet-image', HTMLInputElement),
+  imagePreview: getElement('image-preview', HTMLImageElement),
+  removeImageButton: getElement('remove-image', HTMLButtonElement),
   formError: getElement('form-error', HTMLParagraphElement),
   cancelButton: getElement('cancel-edit', HTMLButtonElement),
   search: getElement('search', HTMLInputElement),
@@ -51,6 +55,9 @@ const state: PopupState = {
 };
 
 let statusTimer: number | undefined;
+
+/** Image state for the open editor: a newly chosen image, or a request to drop the saved one. */
+const imageDraft: { dataUrl: string | null; remove: boolean } = { dataUrl: null, remove: false };
 
 async function loadSnippets(): Promise<void> {
   try {
@@ -146,6 +153,9 @@ function openEditor(snippet: Snippet | null): void {
   elements.editorHeading.textContent = snippet ? 'Edit snippet' : 'New snippet';
   elements.titleInput.value = snippet?.title ?? '';
   elements.textInput.value = snippet?.text ?? '';
+  imageDraft.dataUrl = null;
+  imageDraft.remove = false;
+  renderImageControls(snippet?.image ?? null);
   elements.formError.hidden = true;
   elements.formError.textContent = '';
   elements.editor.hidden = false;
@@ -153,8 +163,40 @@ function openEditor(snippet: Snippet | null): void {
   elements.textInput.focus();
 }
 
+function renderImageControls(savedImage: string | null): void {
+  const shown = imageDraft.remove ? null : (imageDraft.dataUrl ?? savedImage);
+  elements.imagePreview.src = shown ?? '';
+  elements.imagePreview.hidden = shown === null;
+  elements.removeImageButton.hidden = shown === null;
+}
+
+async function chooseImage(): Promise<void> {
+  const file = elements.imageInput.files?.[0];
+  elements.imageInput.value = '';
+  if (!file) {
+    return;
+  }
+  try {
+    imageDraft.dataUrl = await readImageFile(file);
+    imageDraft.remove = false;
+    renderImageControls(state.snippets.find((s) => s.id === state.editingId)?.image ?? null);
+    elements.formError.hidden = true;
+  } catch (error) {
+    elements.formError.textContent = describeError(error, 'Could not use this image.');
+    elements.formError.hidden = false;
+  }
+}
+
+function removeImage(): void {
+  imageDraft.dataUrl = null;
+  imageDraft.remove = true;
+  renderImageControls(state.snippets.find((s) => s.id === state.editingId)?.image ?? null);
+}
+
 function closeEditor(): void {
   state.editingId = null;
+  imageDraft.dataUrl = null;
+  imageDraft.remove = false;
   elements.form.reset();
   elements.formError.hidden = true;
   elements.editor.hidden = true;
@@ -167,7 +209,12 @@ function updateCounter(): void {
 
 async function submitEditor(event: SubmitEvent): Promise<void> {
   event.preventDefault();
-  const input = { title: elements.titleInput.value, text: elements.textInput.value };
+  const input = {
+    title: elements.titleInput.value,
+    text: elements.textInput.value,
+    image: imageDraft.dataUrl ?? undefined,
+    removeImage: imageDraft.remove,
+  };
   elements.formError.hidden = true;
   elements.cancelButton.disabled = true;
   elements.form.setAttribute('aria-busy', 'true');
@@ -194,12 +241,24 @@ async function submitEditor(event: SubmitEvent): Promise<void> {
 
 async function copySnippet(snippet: Snippet): Promise<void> {
   try {
-    await navigator.clipboard.writeText(snippet.text);
+    if (snippet.image) {
+      await copyImage(snippet);
+    } else {
+      await navigator.clipboard.writeText(snippet.text);
+    }
     setStatus(`Copied “${getDisplayTitle(snippet)}”.`, COPIED_FEEDBACK_MS);
   } catch (error) {
     console.error('VOKLI: clipboard write failed', error);
     setStatus('Could not copy. Select the text in Edit and copy it manually.', 4000, true);
   }
+}
+
+async function copyImage(snippet: Snippet): Promise<void> {
+  const items: Record<string, Blob> = { 'image/png': await dataUrlToPngBlob(snippet.image ?? '') };
+  if (snippet.text) {
+    items['text/plain'] = new Blob([snippet.text], { type: 'text/plain' });
+  }
+  await navigator.clipboard.write([new ClipboardItem(items)]);
 }
 
 async function deleteSnippet(snippet: Snippet): Promise<void> {
@@ -243,6 +302,8 @@ function init(): void {
   elements.cancelButton.addEventListener('click', closeEditor);
   elements.form.addEventListener('submit', (event) => void submitEditor(event));
   elements.textInput.addEventListener('input', updateCounter);
+  elements.imageInput.addEventListener('change', () => void chooseImage());
+  elements.removeImageButton.addEventListener('click', removeImage);
   elements.search.addEventListener('input', () => {
     state.query = elements.search.value;
     renderList();

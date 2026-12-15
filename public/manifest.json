@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "VOKLI",
   "short_name": "VOKLI",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Simple. Useful. Open Source. Save and copy reusable text, stored only on this device.",
   "minimum_chrome_version": "114",
   "permissions": ["storage", "contextMenus"],

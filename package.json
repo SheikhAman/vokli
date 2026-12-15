@@ -1,6 +1,6 @@
 {
   "name": "vokli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A lightweight, privacy-conscious browser extension built with TypeScript and Manifest V3.",
   "license": "MIT",

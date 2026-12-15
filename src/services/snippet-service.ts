@@ -33,7 +33,7 @@ export class SnippetService {
     return { snippets: sortByRecentUpdate(snippets), unreadableCount };
   }
 
-  async add(input: { title?: unknown; text?: unknown }): Promise<Snippet> {
+  async add(input: { title?: unknown; text?: unknown; image?: unknown }): Promise<Snippet> {
     const draft = validateDraft(input);
     const { snippets } = await this.repository.loadAll();
     if (snippets.length >= LIMITS.maxSnippets) {
@@ -46,6 +46,7 @@ export class SnippetService {
       id: this.newId(),
       title: draft.title,
       text: draft.text,
+      ...(draft.image ? { image: draft.image } : {}),
       createdAt: timestamp,
       updatedAt: timestamp,
     };
@@ -53,17 +54,27 @@ export class SnippetService {
     return snippet;
   }
 
-  async update(id: string, input: { title?: unknown; text?: unknown }): Promise<Snippet> {
-    const draft = validateDraft(input);
+  /**
+   * Updates a snippet. The image is kept unless `image` is supplied or `removeImage` is true.
+   */
+  async update(
+    id: string,
+    input: { title?: unknown; text?: unknown; image?: unknown; removeImage?: boolean },
+  ): Promise<Snippet> {
     const { snippets } = await this.repository.loadAll();
     const existing = snippets.find((snippet) => snippet.id === id);
     if (!existing) {
       throw new UserError('This snippet no longer exists. It may have been deleted.');
     }
+    const image =
+      input.removeImage === true ? undefined : (input.image ?? existing.image ?? undefined);
+    const draft = validateDraft({ title: input.title, text: input.text, image });
     const updated: Snippet = {
-      ...existing,
+      id: existing.id,
       title: draft.title,
       text: draft.text,
+      ...(draft.image ? { image: draft.image } : {}),
+      createdAt: existing.createdAt,
       updatedAt: this.now(),
     };
     await this.persist(() => this.repository.put(updated));
@@ -98,6 +109,7 @@ export class SnippetService {
       id: this.newId(),
       title: entry.title,
       text: entry.text,
+      ...(entry.image ? { image: entry.image } : {}),
       createdAt: entry.createdAt,
       updatedAt: entry.updatedAt,
     }));

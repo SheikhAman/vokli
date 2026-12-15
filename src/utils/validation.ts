@@ -1,8 +1,12 @@
-import { LIMITS } from '../config/constants';
+import { IMAGE_MIME_TYPES, LIMITS } from '../config/constants';
 import type { BackupSnippet, Snippet, SnippetDraft } from '../types/snippet';
 import { UserError } from './errors';
 
 type Dictionary = Record<string, unknown>;
+
+const DATA_URL_PATTERN = new RegExp(
+  `^data:(${IMAGE_MIME_TYPES.map((type) => type.replace('/', '\\/')).join('|')});base64,([A-Za-z0-9+/]+={0,2})$`,
+);
 
 function isDictionary(value: unknown): value is Dictionary {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -12,12 +16,48 @@ function isFiniteTimestamp(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
 }
 
-/** Trims and validates user-entered draft text. Throws UserError with a displayable message. */
-export function validateDraft(input: { title?: unknown; text?: unknown }): SnippetDraft {
+/** Returns the decoded byte size of a base64 data URL, or null when the format is not accepted. */
+export function imageDataUrlSize(dataUrl: string): number | null {
+  const match = DATA_URL_PATTERN.exec(dataUrl);
+  const base64 = match?.[2];
+  if (base64 === undefined || base64.length % 4 !== 0) {
+    return null;
+  }
+  const padding = base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0;
+  return (base64.length / 4) * 3 - padding;
+}
+
+function validateImage(image: unknown): string | undefined {
+  if (image === undefined || image === null || image === '') {
+    return undefined;
+  }
+  if (typeof image !== 'string') {
+    throw new UserError('The selected file is not a supported image.');
+  }
+  const size = imageDataUrlSize(image);
+  if (size === null) {
+    throw new UserError('The selected file is not a supported image (PNG, JPEG, WebP or GIF).');
+  }
+  if (size > LIMITS.maxImageBytes) {
+    throw new UserError(
+      `Images must be ${Math.round(LIMITS.maxImageBytes / 1024).toLocaleString()} KB or smaller.`,
+    );
+  }
+  return image;
+}
+
+/** Trims and validates user-entered draft fields. Throws UserError with a displayable message. */
+export function validateDraft(input: {
+  title?: unknown;
+  text?: unknown;
+  image?: unknown;
+}): SnippetDraft {
   const rawText = typeof input.text === 'string' ? input.text : '';
   const text = rawText.trim();
-  if (text.length < LIMITS.textMinLength) {
-    throw new UserError('Enter some text to save.');
+  const image = validateImage(input.image);
+
+  if (text.length === 0 && image === undefined) {
+    throw new UserError('Enter some text or add an image to save.');
   }
   if (text.length > LIMITS.textMaxLength) {
     throw new UserError(
@@ -30,15 +70,18 @@ export function validateDraft(input: { title?: unknown; text?: unknown }): Snipp
     throw new UserError(`Title must be ${LIMITS.titleMaxLength} characters or fewer.`);
   }
 
-  return { title: rawTitle, text };
+  return image === undefined ? { title: rawTitle, text } : { title: rawTitle, text, image };
 }
 
-/** Title shown for a snippet: the saved title, or the derived one when none was given. */
-export function getDisplayTitle(snippet: { title: string; text: string }): string {
-  return snippet.title || deriveTitle(snippet.text);
+/** Title shown for a snippet: the saved title, else the first line of text, else a generic label. */
+export function getDisplayTitle(snippet: Pick<Snippet, 'title' | 'text'>): string {
+  if (snippet.title) {
+    return snippet.title;
+  }
+  return snippet.text ? deriveTitle(snippet.text) : 'Image';
 }
 
-/** Title used when the user leaves the title empty: first line, shortened. */
+/** Title derived from the first line of text: whitespace collapsed, shortened with an ellipsis. */
 export function deriveTitle(text: string): string {
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const collapsed = firstLine.replace(/\s+/g, ' ').trim();
@@ -55,6 +98,7 @@ export function isSnippet(value: unknown): value is Snippet {
     value['id'] !== '' &&
     typeof value['title'] === 'string' &&
     typeof value['text'] === 'string' &&
+    (value['image'] === undefined || typeof value['image'] === 'string') &&
     isFiniteTimestamp(value['createdAt']) &&
     isFiniteTimestamp(value['updatedAt'])
   );
@@ -73,18 +117,27 @@ export function parseBackupSnippet(value: unknown): BackupSnippet | null {
   }
   const text = value['text'].trim();
   const title = value['title'].trim();
-  if (text.length < LIMITS.textMinLength || text.length > LIMITS.textMaxLength) {
+  if (text.length > LIMITS.textMaxLength || title.length > LIMITS.titleMaxLength) {
     return null;
   }
-  if (title.length > LIMITS.titleMaxLength) {
+
+  let image: string | undefined;
+  try {
+    image = validateImage(value['image']);
+  } catch {
     return null;
   }
-  return {
+  if (text.length === 0 && image === undefined) {
+    return null;
+  }
+
+  const entry: BackupSnippet = {
     title,
     text,
     createdAt: value['createdAt'],
     updatedAt: value['updatedAt'],
   };
+  return image === undefined ? entry : { ...entry, image };
 }
 
 export function isDictionaryValue(value: unknown): value is Dictionary {
